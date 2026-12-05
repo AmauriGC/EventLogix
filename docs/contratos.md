@@ -1,0 +1,207 @@
+# Contratos entre módulos
+
+> Lo que permite trabajar en paralelo: cada quien programa **contra estas funciones** aunque la del otro todavía no exista.
+> **Si necesitas cambiar una firma, avísalo en el grupo antes** y actualiza este archivo en el mismo PR.
+
+---
+
+## 1. Decisiones de arquitectura
+
+| Decisión | Motivo |
+|---|---|
+| **Scripts clásicos con un objeto global** (`DB`, `Camara`, `Geo`, `Sync`, `Reglas`, `App`), sin `import`/`export` | `sw.js` carga archivos con `importScripts()`, que no acepta módulos ES en todos los navegadores |
+| Los helpers (`db-helper`, `sync-helper`, `camera-helper`, `geo-helper`) **no tocan el DOM** | Se reutilizan desde cualquier vista; `db-helper` y `sync-helper` además corren dentro del SW, que no tiene `document` |
+| Todo se cuelga de `self` (`self.DB = {...}`) | `self` existe tanto en la página (`window`) como en el SW |
+| Toda función asíncrona regresa una **Promesa** | Regla del profe: nada de `async`/`await` |
+| Las vistas sí tocan el DOM y orquestan a los helpers | Separación: helpers = "cómo", vistas = "cuándo y qué mostrar" |
+| Cachés con prefijo `eventlogix-` y base IndexedDB `eventlogix-db` | En `amaurigc.github.io` el dominio se comparte con otras PWAs (ver [`despliegue.md`](./despliegue.md)) |
+
+## 2. Estructura de carpetas
+
+```
+/
+├── index.html
+├── manifest.json
+├── sw.js                     Francisco (caché) · Cristian (sync)
+├── README.md
+├── .nojekyll
+├── css/styles.css
+├── icons/
+│   ├── icon-192.png          exactamente 192x192
+│   ├── icon-512.png          exactamente 512x512
+│   └── apple-touch-icon.png  180x180
+├── data/
+│   ├── eventos.json
+│   ├── asistentes.json
+│   └── proveedores.json
+├── js/
+│   ├── app.js                Francisco
+│   ├── db-helper.js          Maximiliano
+│   ├── sync-helper.js        Cristian
+│   ├── camera-helper.js      Cristian
+│   ├── geo-helper.js         Cristian
+│   ├── reglas.js             Viridiana
+│   └── vistas/
+│       ├── acceso.js         Viridiana
+│       ├── proveedores.js    Viridiana (ver D1 en plan)
+│       ├── encuesta.js       Viridiana
+│       └── tablero.js        Viridiana
+├── docs/
+└── (despliegue, Cristian) Dockerfile · docker-compose.yml · nginx.conf · .dockerignore · Jenkinsfile
+```
+
+---
+
+## 3. `db-helper.js` → objeto global `DB`
+
+**Dueño:** Maximiliano · Se usa en la página y en el SW.
+
+| Función | Regresa | Notas |
+|---|---|---|
+| `DB.abrir()` | `Promise<IDBDatabase>` | Crea los 4 stores en `onupgradeneeded` |
+| `DB.guardar(store, objeto)` | `Promise<clave>` | `put`; resuelve en `tx.oncomplete` |
+| `DB.obtener(store, clave)` | `Promise<objeto \| undefined>` | |
+| `DB.obtenerTodos(store)` | `Promise<Array>` | |
+| `DB.buscarPorIndice(store, indice, valor)` | `Promise<Array>` | Ej. `outbox_accesos` por `folioBoleto` |
+| `DB.pendientes(store)` | `Promise<Array>` | Solo `estatusSync === 'pendiente'` |
+| `DB.marcarSincronizado(store, clave)` | `Promise` | Cambia a `'sincronizado'` y guarda `fechaSync` |
+| `DB.actualizar(store, objeto)` | `Promise` | **Rechaza** si el registro ya está `'sincronizado'` (RN-07) |
+| `DB.cargarPadron()` | `Promise` | Lee `./data/asistentes.json` y `proveedores.json` y los guarda |
+
+### Object Stores
+
+| Store | `keyPath` | Índices | Contenido |
+|---|---|---|---|
+| `padron_asistentes` | `folioBoleto` | — | Copia local de `asistentes.json` |
+| `proveedores_logistica` | `idProveedor` | — | Copia local de `proveedores.json` |
+| `outbox_accesos` | `folioCheckIn` | `folioBoleto`, `idSala`, `estatusSync` | `RegistroAcceso` |
+| `outbox_logistica_encuestas` | `folioRegistro` | `tipoRegistro`, `estatusSync` | `EntregaLogisticaYEvaluacion` |
+
+### Estados de `estatusSync`
+
+```
+             ┌─────────────┐  sync OK   ┌───────────────┐
+ nuevo ────▶ │  pendiente  │ ─────────▶ │ sincronizado  │  🔒 ya no se edita (RN-07)
+             └─────────────┘            └───────────────┘
+ intento duplicado ──▶ duplicado_bloqueado   (bitácora local; el sync lo ignora · D2)
+```
+
+---
+
+## 4. `camera-helper.js` → objeto global `Camara`
+
+**Dueño:** Cristian
+
+| Función | Regresa | Notas |
+|---|---|---|
+| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores) |
+| `Camara.cambiar(videoEl, modo)` | `Promise<MediaStream>` | **Primero** hace `track.stop()` de todos los tracks |
+| `Camara.detener()` | — | Apaga todos los tracks; llamarlo al salir de la vista |
+| `Camara.capturar(videoEl, anchoMax)` | `Promise<string>` | Base64 JPEG calidad 0.7 desde un `<canvas>` oculto (RN-06) |
+
+Constantes: `Camara.ANCHO_RETRATO = 600`, `Camara.ANCHO_LOGISTICA = 800`.
+El `<video>` lo pone la vista y **siempre** lleva `autoplay playsinline muted`.
+
+## 5. `geo-helper.js` → objeto global `Geo`
+
+**Dueño:** Cristian
+
+| Función | Regresa | Notas |
+|---|---|---|
+| `Geo.obtenerPosicion(timeoutMs)` | `Promise<{lat, lng, precisionMetros}>` | Rechaza con `'TIMEOUT'`, `'DENEGADO'` o `'NO_DISPONIBLE'` |
+| `Geo.distanciaMetros(lat1, lng1, lat2, lng2)` | `number` | Fórmula de Haversine |
+
+Constante: `Geo.RADIO_DESCARGA_METROS = 100` (RN-04).
+
+## 6. `sync-helper.js` → objeto global `Sync`
+
+**Dueño:** Cristian · Se usa en la página y en el SW (con `importScripts`), así la lógica de envío existe **una sola vez**.
+
+| Función | Qué hace |
+|---|---|
+| `Sync.API_URL` | URL base de la API simulada (único lugar donde vive) |
+| `Sync.sincronizarOutbox()` | Envía los pendientes de **ambos** outbox. Cada registro se envía y se marca por separado; resuelve con `{ enviados, fallidos }` |
+| `Sync.encolar()` | Registra `sync` con etiqueta `'sync-outbox'`. Sin `SyncManager` (iPhone), escucha `online` y llama a `sincronizarOutbox()` desde la página |
+| `Sync.alTerminar(callback)` | Llama a `callback(datos)` cuando el SW avisa por `postMessage` |
+
+**Estrategia de reintento:** dentro del `Promise.all`, cada envío tiene su propio `.catch()`, así un registro que falla no tumba a los demás ni provoca reenvíos de los que ya llegaron. Si al final hubo fallidos, el evento `sync` rechaza para que el navegador reintente **solo esos**.
+
+**Mensaje del SW a las pestañas:**
+
+```js
+{ tipo: 'SYNC_OK', store: 'outbox_accesos', cantidad: 3 }
+{ tipo: 'SYNC_PARCIAL', store: 'outbox_logistica_encuestas', enviados: 2, fallidos: 1 }
+```
+
+### API
+
+GitHub Pages solo sirve archivos; no acepta POST.
+
+| Operación | Destino |
+|---|---|
+| Lectura del padrón (GET) | `./data/*.json` del propio repo |
+| Escritura (POST) | MockAPI: `API_URL/accesos` y `API_URL/logistica` |
+| Tablero global (GET, Network First) | `API_URL/accesos` y `API_URL/logistica` (D6) |
+
+## 7. `app.js` → objeto global `App`
+
+**Dueño:** Francisco
+
+| Función | Regresa |
+|---|---|
+| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar", **rechaza** con "Ahora no" |
+| `App.mostrarVista(nombre)` | Cambia de vista (`'acceso'`, `'proveedores'`, `'encuesta'`, `'tablero'`) |
+| `App.avisar(texto, tipo)` | Muestra un mensaje; `tipo`: `'ok'`, `'error'`, `'info'` |
+
+```js
+App.prePermiso('Cámara', 'Necesitamos tu foto para tu gafete digital.')
+  .then(function () { return Camara.iniciar(video, 'user'); })
+  .then(function () { /* mostrar botón capturar */ })
+  .catch(function () { /* el usuario dijo que no: ofrecer otra opción */ });
+```
+
+## 8. `reglas.js` → objeto global `Reglas`
+
+**Dueño:** Viridiana · Todas regresan `Promise<{ ok: boolean, motivo?: string, ... }>`.
+
+| Función | Regla |
+|---|---|
+| `Reglas.validarCheckIn(folioBoleto, idSala)` | RN-01: si ya entró, `{ ok: false, horaPrevia }` |
+| `Reglas.validarAforo(idSala)` | RN-02: si está llena, `{ ok: false, salaAlterna }` |
+| `Reglas.requiereFoto(asistente)` | RN-03: alta en sitio o sin foto |
+| `Reglas.validarZona(puerta, posicion)` | RN-04: `dentro_zona`, `fuera_zona_descarga` o `plan_b_manual` |
+| `Reglas.requiereEvidencia(entrega, proveedor)` | RN-05: incompleta, dañada o cantidad menor |
+
+---
+
+## 9. Modelo de datos
+
+### `EventosYSalas` · `data/eventos.json`
+
+| Campo | Tipo |
+|---|---|
+| `idEvento`, `nombreEvento`, `fecha`, `sede` | string |
+| `salas[]` | `{ idSala, nombreSala, cupoMaximo, aforoActual }` |
+| `puertasAcceso[]` | `{ idPuerta, nombrePuerta, latitudRef, longitudRef, esInteriorSinGPS }` |
+
+### `Asistentes` · `data/asistentes.json` → `padron_asistentes`
+
+`folioBoleto`, `nombreCompleto`, `correo`, `tipoPase` (`general` · `vip` · `ponente`), `fotoCredencialBase64`, `yaIngreso`
+
+### `ProveedoresLogistica` · `data/proveedores.json` → `proveedores_logistica`
+
+`idProveedor`, `empresa`, `contacto`, `recursoEntregado` (`audiovisual` · `mobiliario` · `catering`), `cantidadPactada`, `horaPactada`
+
+### `RegistroAcceso` → `outbox_accesos`
+
+`folioCheckIn`, `folioBoleto`, `idSala`, `timestampIngreso`, `fotoGafeteBase64`, `metodoValidacion` (`padron_local` · `alta_sitio`), `estatusSync`
+
+### `EntregaLogisticaYEvaluacion` → `outbox_logistica_encuestas`
+
+`folioRegistro`, `tipoRegistro` (`recepcion_proveedor` · `encuesta_salida`), `idProveedor`, `cantidadRecibida`, `condicionEntrega` (`completa` · `incompleta` · `danada`), `coordenadasPuerta` (`{ lat, lng, precisionMetros }`), `evidenciaFotoBase64`, `calificacionEstrellas` (1–5), `estatusSync`
+
+Campos propuestos (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
+
+### Folios
+
+Formato sugerido para que no choquen entre teléfonos: `PREFIJO-timestamp-aleatorio`, por ejemplo `CHK-1733356800000-4821` o `LOG-...`. El folio viaja a la API para detectar reenvíos.

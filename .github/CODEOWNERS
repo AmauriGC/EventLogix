@@ -1,0 +1,33 @@
+# Dueños de cada archivo: GitHub les pide revisión automáticamente
+# cuando un PR toca sus archivos. La última coincidencia gana.
+# Usuarios pendientes: cuando cada quien acepte su invitación, reemplazar
+# @USUARIO_* por su usuario y quitar el # de sus líneas.
+
+# Por defecto (documentación y lo no listado): todo el equipo
+# *                       @AmauriGC @USUARIO_FRANCISCO @USUARIO_MAXIMILIANO @USUARIO_VIRIDIANA
+
+# Módulo 1 · Francisco
+# /index.html             @USUARIO_FRANCISCO
+# /manifest.json          @USUARIO_FRANCISCO
+# /sw.js                  @USUARIO_FRANCISCO @AmauriGC
+# /js/app.js              @USUARIO_FRANCISCO
+# /css/                   @USUARIO_FRANCISCO
+# /icons/                 @USUARIO_FRANCISCO
+
+# Módulo 2 · Maximiliano
+# /js/db-helper.js        @USUARIO_MAXIMILIANO
+
+# Módulo 3 · Cristian (y despliegue al servidor)
+/js/sync-helper.js        @AmauriGC
+/js/camera-helper.js      @AmauriGC
+/js/geo-helper.js         @AmauriGC
+/Dockerfile               @AmauriGC
+/docker-compose.yml       @AmauriGC
+/nginx.conf               @AmauriGC
+/.dockerignore            @AmauriGC
+/Jenkinsfile              @AmauriGC
+
+# Módulo 4 · Viridiana
+# /js/reglas.js           @USUARIO_VIRIDIANA
+# /js/vistas/             @USUARIO_VIRIDIANA
+# /data/                  @USUARIO_VIRIDIANA
