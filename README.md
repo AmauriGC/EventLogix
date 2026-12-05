@@ -55,7 +55,9 @@ Todo lo que se captura sin red se guarda en **IndexedDB** (patrón Outbox) y se 
 
 | Documento | Para qué sirve |
 |---|---|
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | **Léanlo primero.** Cómo trabajamos con Git (trunk-based), ramas, commits y PRs |
+| [`AGENTS.md`](./AGENTS.md) | **Lo primero que lee cualquier IA** (y buen resumen para personas): reglas del profe, arquitectura y Git |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | **Léanlo primero.** Guía rápida: configuración inicial y el flujo en un minuto |
+| [`docs/git/`](./docs/git/) | Flujo de Git completo, convención de commits y qué no subir (como en Ergon) |
 | [`docs/plan-de-trabajo.md`](./docs/plan-de-trabajo.md) | Reparto, fases y tareas de cada integrante |
 | [`docs/contratos.md`](./docs/contratos.md) | Estructura de carpetas, funciones que expone cada módulo y modelo de datos |
 | [`docs/despliegue.md`](./docs/despliegue.md) | Ambientes, ramas que se publican y qué cuidar para que funcione en Pages y en el servidor |
