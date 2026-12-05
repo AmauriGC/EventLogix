@@ -1,15 +1,29 @@
+# Secretos y llaves (el repo es público: nunca se suben)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+
 # Sistema
 .DS_Store
 Thumbs.db
-*.swp
-*~
+desktop.ini
 
 # Editores
 .vscode/
 .idea/
+*.swp
+*~
 
-# Dependencias (no usamos, pero por si alguien prueba algo local)
+# Dependencias y artefactos (no usamos, pero por si alguien prueba algo local)
 node_modules/
+dist/
+build/
+coverage/
 
-# Variables locales
-.env
+# Temporales
+*.log
+*.tmp
+*.bak
