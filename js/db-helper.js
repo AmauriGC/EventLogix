@@ -11,6 +11,23 @@
   var NOMBRE_BD = 'eventlogix-db';
   var VERSION_BD = 1;
 
+  // Los 4 Object Stores: los dos de catálogo (copia local del padrón) y los
+  // dos outbox donde se guarda lo capturado sin red hasta que se sincroniza.
+  var ESQUEMA = [
+    { nombre: 'padron_asistentes', keyPath: 'folioBoleto', indices: [] },
+    { nombre: 'proveedores_logistica', keyPath: 'idProveedor', indices: [] },
+    {
+      nombre: 'outbox_accesos',
+      keyPath: 'folioCheckIn',
+      indices: ['folioBoleto', 'idSala', 'estatusSync']
+    },
+    {
+      nombre: 'outbox_logistica_encuestas',
+      keyPath: 'folioRegistro',
+      indices: ['tipoRegistro', 'estatusSync']
+    }
+  ];
+
   // Conexión abierta que se reutiliza para no abrir la base en cada llamada.
   var conexion = null;
 
@@ -38,8 +55,10 @@
 
         var peticion = global.indexedDB.open(NOMBRE_BD, VERSION_BD);
 
-        peticion.onupgradeneeded = function (evento) {
-          DB._crearStores(peticion.result, evento.oldVersion);
+        peticion.onupgradeneeded = function () {
+          DB._crearStores(peticion.result);
+          // Si algo falla creando los stores, la transacción de versión se
+          // aborta y onerror rechaza la Promesa; no queda una base a medias.
         };
 
         peticion.onsuccess = function () {
@@ -68,12 +87,25 @@
     },
 
     /**
-     * Crea los Object Stores. Se llama solo desde onupgradeneeded.
-     * (Los 4 stores con sus keyPath e índices se agregan en el Issue #13.)
+     * Crea los 4 Object Stores con su keyPath e índices (docs/contratos.md §3).
+     * Se llama solo desde onupgradeneeded, que es el único lugar donde
+     * IndexedDB permite crear stores. Si un store ya existe no se vuelve a
+     * crear, así una futura subida de versión puede agregar stores nuevos
+     * sin tocar los viejos.
      */
-    _crearStores: function (bd, versionAnterior) {
-      void bd;
-      void versionAnterior;
+    _crearStores: function (bd) {
+      ESQUEMA.forEach(function (definicion) {
+        if (bd.objectStoreNames.contains(definicion.nombre)) {
+          return;
+        }
+
+        var store = bd.createObjectStore(definicion.nombre, { keyPath: definicion.keyPath });
+
+        definicion.indices.forEach(function (indice) {
+          // Cada índice se llama igual que el campo que indexa.
+          store.createIndex(indice, indice, { unique: false });
+        });
+      });
     }
   };
 
