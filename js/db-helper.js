@@ -31,6 +31,49 @@
   // Conexión abierta que se reutiliza para no abrir la base en cada llamada.
   var conexion = null;
 
+  /**
+   * Corre UNA operación dentro de una transacción y regresa su resultado.
+   * - `operacion(store)` recibe el IDBObjectStore y regresa la IDBRequest.
+   * - Resuelve en `tx.oncomplete` (cuando los datos ya quedaron confirmados
+   *   en disco) y NO en `request.onsuccess`, que corre antes del commit y
+   *   podría avisar "listo" de algo que luego se aborta.
+   * - Rechaza en `tx.onerror` / `tx.onabort`. Los errores que IndexedDB lanza
+   *   al instante (store inexistente, objeto sin la clave) también rechazan,
+   *   porque ocurren dentro del `.then`.
+   */
+  function ejecutar(nombreStore, modo, operacion) {
+    return DB.abrir().then(function (bd) {
+      return new Promise(function (resolve, reject) {
+        var tx;
+        var peticion;
+
+        try {
+          tx = bd.transaction(nombreStore, modo);
+          peticion = operacion(tx.objectStore(nombreStore));
+        } catch (error) {
+          reject(falla(nombreStore, error));
+          return;
+        }
+
+        tx.oncomplete = function () {
+          resolve(peticion.result);
+        };
+        tx.onerror = function () {
+          reject(falla(nombreStore, tx.error));
+        };
+        tx.onabort = function () {
+          reject(falla(nombreStore, tx.error));
+        };
+      });
+    });
+  }
+
+  // Error legible que dice en qué store pasó y por qué.
+  function falla(nombreStore, causa) {
+    var detalle = causa && causa.message ? ': ' + causa.message : '';
+    return new Error('Falló la operación en ' + nombreStore + detalle);
+  }
+
   var DB = {
     NOMBRE_BD: NOMBRE_BD,
     VERSION_BD: VERSION_BD,
@@ -83,6 +126,26 @@
         peticion.onblocked = function () {
           reject(new Error('La base ' + NOMBRE_BD + ' está bloqueada por otra pestaña abierta'));
         };
+      });
+    },
+
+    /**
+     * Guarda (o reemplaza) un objeto en el store. Usa `put`: si ya existe una
+     * entrada con la misma clave la sobrescribe. Regresa Promise<clave>.
+     */
+    guardar: function (nombreStore, objeto) {
+      return ejecutar(nombreStore, 'readwrite', function (store) {
+        return store.put(objeto);
+      });
+    },
+
+    /**
+     * Busca un objeto por su clave. Regresa Promise<objeto | undefined>;
+     * si no existe resuelve con `undefined` (no es un error).
+     */
+    obtener: function (nombreStore, clave) {
+      return ejecutar(nombreStore, 'readonly', function (store) {
+        return store.get(clave);
       });
     },
 
