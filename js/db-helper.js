@@ -150,6 +150,37 @@
     },
 
     /**
+     * Regresa todos los objetos de un store como Promise<Array>.
+     * Si el store está vacío resuelve con un arreglo vacío.
+     */
+    obtenerTodos: function (nombreStore) {
+      return ejecutar(nombreStore, 'readonly', function (store) {
+        return store.getAll();
+      });
+    },
+
+    /**
+     * Regresa los objetos cuyo campo indexado vale `valor`, como
+     * Promise<Array>. Ej.: DB.buscarPorIndice('outbox_accesos',
+     * 'folioBoleto', 'B-100') trae todos los intentos de ese boleto.
+     *
+     * OJO: IndexedDB trata `getAll(undefined)` como "tráeme todo". Para que un
+     * valor que se quedó sin definir no devuelva toda la tabla por error,
+     * aquí se rechaza.
+     */
+    buscarPorIndice: function (nombreStore, indice, valor) {
+      if (valor === undefined || valor === null) {
+        return Promise.reject(
+          new Error('buscarPorIndice necesita un valor para el índice ' + indice + ' de ' + nombreStore)
+        );
+      }
+
+      return ejecutar(nombreStore, 'readonly', function (store) {
+        return store.index(indice).getAll(valor);
+      });
+    },
+
+    /**
      * Crea los 4 Object Stores con su keyPath e índices (docs/contratos.md §3).
      * Se llama solo desde onupgradeneeded, que es el único lugar donde
      * IndexedDB permite crear stores. Si un store ya existe no se vuelve a
