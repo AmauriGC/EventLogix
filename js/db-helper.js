@@ -4,6 +4,18 @@
  * Script clásico: expone el objeto global `DB` colgado de `self`, para que
  * funcione igual en la página (window) y en el Service Worker (importScripts).
  * No toca el DOM. Toda función asíncrona regresa una Promesa.
+ *
+ * Uso dentro del Service Worker (sw.js):
+ *   importScripts('./js/db-helper.js');   // en el nivel superior de sw.js
+ *   ...
+ *   self.DB.pendientes('outbox_accesos').then(...)   // p. ej. en el evento sync
+ * - `importScripts` solo se permite mientras el SW se instala o arranca, así
+ *   que va en el nivel superior de sw.js y NO dentro de un evento o de un
+ *   `.then`. Con la ruta relativa `./js/db-helper.js` se resuelve contra la
+ *   ubicación de sw.js.
+ * - La página y el SW comparten la misma base `eventlogix-db`: lo que guarda
+ *   uno lo ve el otro.
+ * - `DB.abrir()` reutiliza una sola conexión; no la cierres con `close()`.
  */
 (function (global) {
   'use strict';
