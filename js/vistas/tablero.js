@@ -1,6 +1,6 @@
 // VistaTablero: resumen del evento para el staff (Issue #40).
 // Todo se calcula con lo guardado en IndexedDB, así el tablero funciona sin red:
-// ingresos, recepciones con incidencia, satisfacción y
+// aforo por sala, ingresos, recepciones con incidencia, satisfacción y
 // registros pendientes contra sincronizados.
 self.VistaTablero = (function () {
   var STORE_ACCESOS = 'outbox_accesos';
@@ -9,6 +9,7 @@ self.VistaTablero = (function () {
   var iniciada = false;
 
   // Referencias a los elementos que se dibujan en iniciar().
+  var listaAforo = null;
   var tarjetaIngresos = null;
   var tarjetaIncidencias = null;
   var tarjetaSatisfaccion = null;
@@ -138,7 +139,56 @@ self.VistaTablero = (function () {
       'Pendientes · Sincronizados: ' + sync.sincronizados);
   }
 
-  // Lee los dos outbox al mismo tiempo y redibuja el tablero.
+  // Una fila por sala: nombre, "aforo / cupo" y una barra <progress>.
+  // salas es null cuando Reglas no está disponible o no pudo calcular.
+  function dibujarAforo(salas) {
+    listaAforo.textContent = ''; // borra las filas anteriores
+
+    if (salas === null) {
+      var aviso = document.createElement('li');
+      aviso.textContent = 'Aforo no disponible';
+      listaAforo.appendChild(aviso);
+      return;
+    }
+
+    salas.forEach(function (sala) {
+      var llena = sala.aforoActual >= sala.cupoMaximo;
+
+      var fila = document.createElement('li');
+      fila.className = 'tablero__sala';
+      if (llena) {
+        fila.classList.add('tablero__sala--llena');
+      }
+
+      var texto = document.createElement('span');
+      texto.textContent = sala.nombreSala + ': ' + sala.aforoActual + ' / ' +
+        sala.cupoMaximo + (llena ? ' (llena)' : '');
+
+      // <progress> no acepta value mayor que max, por eso se topa al cupo.
+      var barra = document.createElement('progress');
+      barra.max = sala.cupoMaximo;
+      barra.value = Math.min(sala.aforoActual, sala.cupoMaximo);
+      barra.setAttribute('aria-label', 'Ocupación de ' + sala.nombreSala);
+
+      fila.appendChild(texto);
+      fila.appendChild(barra);
+      listaAforo.appendChild(fila);
+    });
+  }
+
+  // Si Reglas no existe o falla (por ejemplo, sin eventos.json en caché),
+  // se resuelve con null para que el resto del tablero sí se muestre.
+  function leerAforo() {
+    if (!self.Reglas || typeof self.Reglas.aforoPorSala !== 'function') {
+      return Promise.resolve(null);
+    }
+    return self.Reglas.aforoPorSala().catch(function (error) {
+      console.error('[EventLogix] No se pudo calcular el aforo:', error);
+      return null;
+    });
+  }
+
+  // Lee los dos outbox y el aforo al mismo tiempo y redibuja el tablero.
   function actualizar() {
     if (!iniciada) {
       return Promise.resolve();
@@ -147,10 +197,12 @@ self.VistaTablero = (function () {
 
     return Promise.all([
       DB.obtenerTodos(STORE_ACCESOS),
-      DB.obtenerTodos(STORE_LOGISTICA)
+      DB.obtenerTodos(STORE_LOGISTICA),
+      leerAforo()
     ])
       .then(function (resultados) {
         mostrarResumen(resultados[0], resultados[1]);
+        dibujarAforo(resultados[2]);
         limpiarMensaje();
       })
       .catch(function (error) {
@@ -166,6 +218,18 @@ self.VistaTablero = (function () {
   function dibujar(contenedor) {
     var tablero = document.createElement('div');
     tablero.className = 'tablero';
+
+    // Aforo por sala: es una lista, no un solo número.
+    var tarjetaAforo = document.createElement('article');
+    tarjetaAforo.className = 'tablero__tarjeta tablero__tarjeta--aforo';
+    var tituloAforo = document.createElement('h3');
+    tituloAforo.className = 'tablero__titulo';
+    tituloAforo.textContent = 'Aforo por sala';
+    listaAforo = document.createElement('ul');
+    listaAforo.className = 'tablero__salas';
+    tarjetaAforo.appendChild(tituloAforo);
+    tarjetaAforo.appendChild(listaAforo);
+    tablero.appendChild(tarjetaAforo);
 
     tarjetaIngresos = crearTarjeta(tablero, 'Total de ingresos');
     tarjetaIncidencias = crearTarjeta(tablero, 'Recepciones con incidencia');
