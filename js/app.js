@@ -64,6 +64,26 @@ self.App = (function () {
     });
   }
 
+  var DURACION_AVISO = { ok: 3000, info: 4000, error: 6000 };
+
+  // Muestra un mensaje que se quita solo. tipo: 'ok' (verde), 'error' (rojo)
+  // o 'info'. Los errores duran más porque suelen ser un bloqueo que hay que
+  // leer con calma (por ejemplo, el doble check-in).
+  function avisar(texto, tipo) {
+    if (!DURACION_AVISO[tipo]) {
+      tipo = 'info';
+    }
+
+    var aviso = document.createElement('div');
+    aviso.className = 'aviso aviso--' + tipo;
+    aviso.textContent = texto; // textContent y no innerHTML: el texto puede traer datos capturados
+    document.getElementById('avisos').appendChild(aviso);
+
+    setTimeout(function () {
+      aviso.remove();
+    }, DURACION_AVISO[tipo]);
+  }
+
   // iPadOS se presenta como Mac, por eso también se revisa la pantalla táctil.
   function esIOS() {
     var ua = navigator.userAgent;
@@ -175,6 +195,7 @@ self.App = (function () {
 
   return {
     mostrarVista: mostrarVista,
-    prePermiso: prePermiso
+    prePermiso: prePermiso,
+    avisar: avisar
   };
 })();

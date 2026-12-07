@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba de DB · EventLogix</title>
+  <style>
+    :root {
+      --verde: #15803d;
+      --verde-fondo: #f0fdf4;
+      --rojo: #b91c1c;
+      --rojo-fondo: #fef2f2;
+      --azul: #1d4ed8;
+      --gris: #475569;
+      --borde: #cbd5e1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #0f172a;
+      background: #f8fafc;
+      line-height: 1.4;
+    }
+    header { background: #0f172a; color: #fff; padding: 14px 16px; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 4px 0 0; font-size: .85rem; color: #cbd5e1; }
+    main { max-width: 980px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    @media (min-width: 860px) { main { grid-template-columns: 1fr 1fr; align-items: start; } }
+    section, .bitacora-caja {
+      background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 12px;
+    }
+    h2 { margin: 0 0 8px; font-size: 1rem; }
+    h3 { margin: 12px 0 6px; font-size: .9rem; color: var(--gris); }
+    .estado { font-size: .9rem; }
+    .estado b { color: var(--azul); }
+    .campos { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+    .campos label { display: grid; gap: 2px; font-size: .8rem; color: var(--gris); }
+    .campos .ancho { grid-column: 1 / -1; }
+    select, input {
+      width: 100%; min-height: 44px; padding: 8px; font-size: 1rem;
+      border: 1px solid var(--borde); border-radius: 8px; background: #fff;
+    }
+    .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      min-height: 44px; padding: 8px 12px; font-size: .9rem; cursor: pointer;
+      border: 1px solid var(--azul); background: #fff; color: var(--azul); border-radius: 8px;
+    }
+    button:hover { background: #eff6ff; }
+    button.principal { background: var(--azul); color: #fff; }
+    button.peligro { border-color: var(--rojo); color: var(--rojo); }
+    button.peligro:hover { background: var(--rojo-fondo); }
+    .ayuda { margin: 6px 0 0; font-size: .8rem; color: var(--gris); }
+    .bitacora-caja { grid-column: 1 / -1; }
+    .bitacora-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #bitacora { display: grid; gap: 8px; margin-top: 8px; max-height: 70vh; overflow: auto; }
+    .registro { border-left: 5px solid var(--borde); border-radius: 6px; padding: 8px 10px; background: #f1f5f9; }
+    .registro.ok { border-color: var(--verde); background: var(--verde-fondo); }
+    .registro.error { border-color: var(--rojo); background: var(--rojo-fondo); }
+    .registro .cabecera { font-weight: 600; font-size: .9rem; word-break: break-word; }
+    .registro .hora { font-weight: 400; color: var(--gris); font-size: .75rem; margin-left: 6px; }
+    .registro pre {
+      margin: 6px 0 0; white-space: pre-wrap; word-break: break-word;
+      font-size: .8rem; font-family: ui-monospace, Menlo, Consolas, monospace;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Prueba de DB · EventLogix</h1>
+    <p>Módulo 2: IndexedDB y patrón Outbox. Cada botón llama a una función de <code>DB</code> y deja el resultado en la bitácora.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="t-parametros">
+      <h2 id="t-parametros">Parámetros</h2>
+      <div class="campos">
+        <label class="ancho">Store
+          <select id="store"></select>
+        </label>
+        <label>Clave (folio)
+          <input id="clave" type="text" placeholder="p. ej. CI-…" autocomplete="off">
+        </label>
+        <label>Índice
+          <select id="indice"></select>
+        </label>
+        <label class="ancho">Valor del índice
+          <input id="valor" type="text" placeholder="p. ej. pendiente" autocomplete="off">
+        </label>
+      </div>
+      <p class="ayuda">Al guardar un registro de ejemplo, su folio se copia solo en "Clave".</p>
+      <p id="estado" class="estado" aria-live="polite">Abriendo la base…</p>
+    </section>
+
+    <section aria-labelledby="t-escribir">
+      <h2 id="t-escribir">Escribir</h2>
+      <h3>DB.guardar</h3>
+      <div class="botones">
+        <button data-accion="guardarPendiente">Acceso pendiente</button>
+        <button data-accion="guardarDuplicado">Intento duplicado</button>
+        <button data-accion="guardarEncuesta">Encuesta pendiente</button>
+      </div>
+      <h3>Outbox (usa Store y Clave)</h3>
+      <div class="botones">
+        <button data-accion="marcarSincronizado">DB.marcarSincronizado</button>
+        <button data-accion="actualizar">DB.actualizar (editar nota)</button>
+      </div>
+      <h3>Padrón</h3>
+      <div class="botones">
+        <button data-accion="cargarPadron">DB.cargarPadron</button>
+      </div>
+      <p class="ayuda">El padrón necesita <code>data/asistentes.json</code> y <code>data/proveedores.json</code> (Módulo 4). Esta página los busca en <code>../data/</code>; mientras no existan, el botón muestra el error.</p>
+    </section>
+
+    <section aria-labelledby="t-leer">
+      <h2 id="t-leer">Leer</h2>
+      <div class="botones">
+        <button data-accion="abrir">DB.abrir</button>
+        <button data-accion="obtener">DB.obtener</button>
+        <button data-accion="obtenerTodos">DB.obtenerTodos</button>
+        <button data-accion="buscarPorIndice">DB.buscarPorIndice</button>
+        <button data-accion="pendientes">DB.pendientes</button>
+        <button data-accion="resumen">Resumen de stores</button>
+      </div>
+      <p class="ayuda"><b>DB.pendientes</b> solo funciona en los outbox. Con un store de catálogo muestra el error a propósito.</p>
+    </section>
+
+    <section aria-labelledby="t-demo">
+      <h2 id="t-demo">Demostración y limpieza</h2>
+      <div class="botones">
+        <button class="principal" data-accion="demoRN07">Demo RN-07 (paso a paso)</button>
+        <button class="peligro" data-accion="borrarBD">Borrar base de datos</button>
+        <button data-accion="limpiar">Limpiar bitácora</button>
+      </div>
+      <p class="ayuda">La demo guarda un acceso, lo marca como sincronizado e intenta editarlo: debe quedar bloqueado (RN-07). Borrar la base elimina la base real de la app en este navegador; antes pide confirmación.</p>
+    </section>
+
+    <div class="bitacora-caja">
+      <div class="bitacora-cabecera"><h2>Bitácora (lo más reciente arriba)</h2></div>
+      <div id="bitacora" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <script src="../js/db-helper.js"></script>
+  <script src="./db.js"></script>
+</body>
+</html>

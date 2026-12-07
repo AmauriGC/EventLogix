@@ -4,6 +4,18 @@
  * Script clásico: expone el objeto global `DB` colgado de `self`, para que
  * funcione igual en la página (window) y en el Service Worker (importScripts).
  * No toca el DOM. Toda función asíncrona regresa una Promesa.
+ *
+ * Uso dentro del Service Worker (sw.js):
+ *   importScripts('./js/db-helper.js');   // en el nivel superior de sw.js
+ *   ...
+ *   self.DB.pendientes('outbox_accesos').then(...)   // p. ej. en el evento sync
+ * - `importScripts` solo se permite mientras el SW se instala o arranca, así
+ *   que va en el nivel superior de sw.js y NO dentro de un evento o de un
+ *   `.then`. Con la ruta relativa `./js/db-helper.js` se resuelve contra la
+ *   ubicación de sw.js.
+ * - La página y el SW comparten la misma base `eventlogix-db`: lo que guarda
+ *   uno lo ve el otro.
+ * - `DB.abrir()` reutiliza una sola conexión; no la cierres con `close()`.
  */
 (function (global) {
   'use strict';
@@ -91,6 +103,38 @@
   function falla(nombreStore, causa) {
     var detalle = causa && causa.message ? ': ' + causa.message : '';
     return new Error('Falló la operación en ' + nombreStore + detalle);
+  }
+
+  // Lee un JSON por fetch y regresa Promise<valor>. Ruta relativa (./): en la
+  // página se resuelve contra index.html y en el SW contra sw.js.
+  function leerJSON(ruta) {
+    return global.fetch(ruta).then(
+      function (respuesta) {
+        if (!respuesta.ok) {
+          throw new Error('No se pudo leer ' + ruta + ' (HTTP ' + respuesta.status + ')');
+        }
+        return respuesta.json().catch(function () {
+          throw new Error(ruta + ' no es un JSON válido');
+        });
+      },
+      function (error) {
+        throw new Error('No se pudo leer ' + ruta + ': ' + (error && error.message ? error.message : error));
+      }
+    );
+  }
+
+  // Revisa que el JSON sea un arreglo y que cada elemento traiga su clave,
+  // ANTES de escribir nada. Así un dato malo no deja el padrón a medias.
+  function validarLista(lista, ruta, campoClave) {
+    if (!Array.isArray(lista)) {
+      throw new Error(ruta + ' debe ser un arreglo de objetos');
+    }
+    lista.forEach(function (elemento, posicion) {
+      var clave = elemento && elemento[campoClave];
+      if (clave === undefined || clave === null || clave === '') {
+        throw new Error(ruta + ': el elemento ' + posicion + ' no tiene ' + campoClave);
+      }
+    });
   }
 
   var DB = {
@@ -296,6 +340,74 @@
             control.resolverCon(escritura.result);
           };
         };
+      });
+    },
+
+    /**
+     * Copia el padrón del evento a IndexedDB para poder trabajar sin red:
+     * lee asistentes.json -> padron_asistentes y
+     * proveedores.json -> proveedores_logistica.
+     * `rutaBase` es la carpeta de esos archivos, con la diagonal final; por
+     * defecto './data/'. `fetch` la resuelve contra la URL de quien llama, así
+     * que una página en una subcarpeta debe mandar la suya (p. ej. '../data/').
+     * Regresa Promise<{ asistentes: n, proveedores: m }> con cuántos guardó.
+     *
+     * - Todo o nada: primero lee y valida los dos archivos; solo si están bien
+     *   escribe, y los dos stores en UNA transacción. Si algo falla no queda
+     *   un padrón a medias.
+     * - Se puede llamar varias veces: usa `put`, así que actualiza lo que ya
+     *   estaba y agrega lo nuevo, sin duplicar. No borra lo que ya no venga
+     *   en el JSON.
+     * - Funciona en la página y en el SW (usa `fetch`, no el DOM).
+     */
+    cargarPadron: function (rutaBase) {
+      var base = rutaBase || './data/';
+      var rutaAsistentes = base + 'asistentes.json';
+      var rutaProveedores = base + 'proveedores.json';
+
+      return Promise.all([
+        leerJSON(rutaAsistentes),
+        leerJSON(rutaProveedores)
+      ]).then(function (archivos) {
+        var asistentes = archivos[0];
+        var proveedores = archivos[1];
+
+        validarLista(asistentes, rutaAsistentes, 'folioBoleto');
+        validarLista(proveedores, rutaProveedores, 'idProveedor');
+
+        return DB.abrir().then(function (bd) {
+          return new Promise(function (resolve, reject) {
+            var tx;
+
+            try {
+              tx = bd.transaction(['padron_asistentes', 'proveedores_logistica'], 'readwrite');
+              asistentes.forEach(function (asistente) {
+                tx.objectStore('padron_asistentes').put(asistente);
+              });
+              proveedores.forEach(function (proveedor) {
+                tx.objectStore('proveedores_logistica').put(proveedor);
+              });
+            } catch (error) {
+              // Un put pudo fallar a mitad del bucle (p. ej. clave de tipo no
+              // válido). Sin abort, la transacción confirmaría los anteriores.
+              if (tx) {
+                tx.abort();
+              }
+              reject(falla('el padrón', error));
+              return;
+            }
+
+            tx.oncomplete = function () {
+              resolve({ asistentes: asistentes.length, proveedores: proveedores.length });
+            };
+            tx.onerror = function () {
+              reject(falla('el padrón', tx.error));
+            };
+            tx.onabort = function () {
+              reject(falla('el padrón', tx.error));
+            };
+          });
+        });
       });
     },
 
