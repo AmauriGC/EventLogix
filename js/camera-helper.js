@@ -91,6 +91,27 @@
         .catch(function (error) {
           throw codigoDeError(error);
         });
+    },
+
+    /**
+     * Cambia entre cámara frontal y trasera.
+     * PRIMERO hace track.stop() de todos los tracks y suelta el video; solo
+     * después abre la otra. Si se abre la nueva con la vieja prendida, muchos
+     * teléfonos responden NotReadableError porque el sensor sigue ocupado.
+     * Regresa Promise<MediaStream>.
+     */
+    cambiar: function (videoEl, modo) {
+      apagarTracks();
+      videoEl.srcObject = null;
+      return Camara.iniciar(videoEl, modo);
+    },
+
+    /**
+     * Apaga la cámara. La vista lo llama al salir de la pantalla, para que
+     * el foco de la cámara no se quede encendido.
+     */
+    detener: function () {
+      apagarTracks();
     }
   };
 
