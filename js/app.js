@@ -29,6 +29,33 @@ self.App = (function () {
     indicador.classList.toggle('estado-red--offline', !enLinea);
   }
 
+  // Pre-permiso: la app explica para qué necesita la cámara o el GPS y solo
+  // si la persona toca "Continuar" se pide el permiso real del navegador.
+  // Si el navegador lo niega una vez, ya no vuelve a preguntar; por eso se
+  // pregunta primero aquí.
+  // Resuelve con "Continuar"; rechaza con 'CANCELADO' con "Ahora no" o Esc.
+  function prePermiso(titulo, motivo) {
+    return new Promise(function (resolve, reject) {
+      var tarjeta = document.getElementById('pre-permiso');
+
+      document.getElementById('pre-permiso-titulo').textContent = titulo;
+      document.getElementById('pre-permiso-motivo').textContent = motivo;
+
+      // returnValue es el value del botón que cerró el <dialog>;
+      // con Esc queda vacío y cuenta como "Ahora no".
+      tarjeta.returnValue = '';
+      tarjeta.addEventListener('close', function () {
+        if (tarjeta.returnValue === 'continuar') {
+          resolve();
+        } else {
+          reject('CANCELADO');
+        }
+      }, { once: true });
+
+      tarjeta.showModal();
+    });
+  }
+
   // iPadOS se presenta como Mac, por eso también se revisa la pantalla táctil.
   function esIOS() {
     var ua = navigator.userAgent;
@@ -75,6 +102,7 @@ self.App = (function () {
   document.addEventListener('DOMContentLoaded', iniciar);
 
   return {
-    mostrarVista: mostrarVista
+    mostrarVista: mostrarVista,
+    prePermiso: prePermiso
   };
 })();
