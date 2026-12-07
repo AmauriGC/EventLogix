@@ -16,6 +16,15 @@ self.VistaAcceso = (function () {
   var botonValidar = null;
   var mensaje = null;
 
+  // Alta en sitio: para quien no está en el padrón.
+  var panelAlta = null;
+  var campoNombre = null;
+  var campoCorreo = null;
+  var selectTipo = null;
+
+  // Solo se muestra un paso a la vez (formulario, alta, foto o credencial).
+  var pasos = [];
+
   // Si App.avisar ya existe se usa el aviso común de la app (verde 'ok',
   // rojo 'error'); si no, se usa el <p role="status"> propio de esta vista.
   function avisar(texto, tipo) {
@@ -53,6 +62,24 @@ self.VistaAcceso = (function () {
     padre.appendChild(etiqueta);
     padre.appendChild(campo);
     return campo;
+  }
+
+  // Oculta todos los pasos y muestra solo el pedido.
+  function mostrarPaso(paso) {
+    pasos.forEach(function (otro) {
+      otro.hidden = (otro !== paso);
+    });
+  }
+
+  // Deja la vista lista para el siguiente asistente.
+  function reiniciar() {
+    campoFolio.value = '';
+    campoNombre.value = '';
+    campoCorreo.value = '';
+    selectTipo.value = 'general';
+    limpiarMensaje();
+    mostrarPaso(formulario);
+    campoFolio.focus();
   }
 
   // Una <option> por sala: se muestra el nombre y se guarda el idSala.
@@ -114,7 +141,7 @@ self.VistaAcceso = (function () {
           self.Sync.encolar();
         }
         avisar('Acceso permitido', 'ok');
-        campoFolio.value = '';
+        reiniciar();
         return registro;
       });
   }
@@ -131,6 +158,8 @@ self.VistaAcceso = (function () {
       }
       if (checkIn.motivo === 'NO_EN_PADRON') {
         avisar('El folio ' + folio + ' no está en el padrón. Puedes darlo de alta.', 'info');
+        mostrarPaso(panelAlta);
+        campoNombre.focus();
         return;
       }
 
@@ -183,6 +212,86 @@ self.VistaAcceso = (function () {
       });
   }
 
+  // Alta en sitio (RN-03): se crea el asistente con un folio nuevo y se
+  // guarda PRIMERO en el padrón; así el mismo flujo de validarCheckIn lo
+  // encuentra y el folio también queda protegido contra doble check-in (RN-01).
+  function darDeAlta() {
+    var nombre = campoNombre.value.trim();
+    if (nombre === '') {
+      avisar('Escribe el nombre completo.', 'info');
+      campoNombre.focus();
+      return;
+    }
+
+    var nuevo = {
+      folioBoleto: Reglas.generarFolio('BOL'),
+      nombreCompleto: nombre,
+      correo: campoCorreo.value.trim(),
+      tipoPase: selectTipo.value,
+      fotoCredencialBase64: null, // sin foto: requiereFoto la pedirá
+      yaIngreso: false
+    };
+    var idSala = selectSala.value;
+
+    ponerOcupado(true);
+    DB.guardar('padron_asistentes', nuevo)
+      .then(function () {
+        return procesarIngreso(nuevo.folioBoleto, idSala, 'alta_sitio');
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo dar de alta:', error);
+        avisar('No se pudo guardar el alta. Intenta de nuevo.', 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  function dibujarAlta() {
+    panelAlta = document.createElement('div');
+    panelAlta.className = 'acceso__alta';
+    panelAlta.hidden = true;
+
+    var titulo = document.createElement('h3');
+    titulo.className = 'acceso__titulo';
+    titulo.textContent = 'Alta en sitio';
+    panelAlta.appendChild(titulo);
+
+    campoNombre = document.createElement('input');
+    campoNombre.type = 'text';
+    campoNombre.required = true;
+    crearCampo(panelAlta, 'acceso-nombre', 'Nombre completo', campoNombre);
+
+    campoCorreo = document.createElement('input');
+    campoCorreo.type = 'email';
+    crearCampo(panelAlta, 'acceso-correo', 'Correo (opcional)', campoCorreo);
+
+    selectTipo = crearCampo(panelAlta, 'acceso-tipo', 'Tipo de pase',
+      document.createElement('select'));
+    ['general', 'vip', 'ponente'].forEach(function (tipo) {
+      var opcion = document.createElement('option');
+      opcion.value = tipo;
+      opcion.textContent = tipo;
+      selectTipo.appendChild(opcion);
+    });
+
+    var botonAlta = document.createElement('button');
+    botonAlta.type = 'button';
+    botonAlta.className = 'boton boton--primario';
+    botonAlta.textContent = 'Registrar y continuar';
+    botonAlta.addEventListener('click', darDeAlta);
+
+    var botonCancelar = document.createElement('button');
+    botonCancelar.type = 'button';
+    botonCancelar.className = 'boton boton--secundario';
+    botonCancelar.textContent = 'Cancelar';
+    botonCancelar.addEventListener('click', reiniciar);
+
+    panelAlta.appendChild(botonAlta);
+    panelAlta.appendChild(botonCancelar);
+    contenedor.appendChild(panelAlta);
+  }
+
   // Construye el formulario con createElement (nada de innerHTML).
   function dibujar() {
     formulario = document.createElement('form');
@@ -210,7 +319,10 @@ self.VistaAcceso = (function () {
     mensaje.hidden = true;
 
     contenedor.appendChild(formulario);
+    dibujarAlta();
     contenedor.appendChild(mensaje);
+
+    pasos = [formulario, panelAlta];
   }
 
   // Sin cargarPadron el store padron_asistentes está vacío y todo folio
