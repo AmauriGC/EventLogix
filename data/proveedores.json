@@ -1,0 +1,34 @@
+[
+  {
+    "idProveedor": "PRV-01",
+    "empresa": "Audio y Video del Sur S.A. de C.V.",
+    "contacto": "Ricardo Ocampo Trejo",
+    "recursoEntregado": "audiovisual",
+    "cantidadPactada": 12,
+    "horaPactada": "07:30"
+  },
+  {
+    "idProveedor": "PRV-02",
+    "empresa": "Mobiliario Eventos Cuauhnáhuac",
+    "contacto": "Verónica Salinas Mejía",
+    "recursoEntregado": "mobiliario",
+    "cantidadPactada": 250,
+    "horaPactada": "06:45"
+  },
+  {
+    "idProveedor": "PRV-03",
+    "empresa": "Banquetes La Jacaranda",
+    "contacto": "Arturo Benítez Lara",
+    "recursoEntregado": "catering",
+    "cantidadPactada": 300,
+    "horaPactada": "10:00"
+  },
+  {
+    "idProveedor": "PRV-04",
+    "empresa": "Pantallas y Escenarios Tlaltenango",
+    "contacto": "Daniela Quiroz Espinoza",
+    "recursoEntregado": "audiovisual",
+    "cantidadPactada": 4,
+    "horaPactada": "08:15"
+  }
+]
