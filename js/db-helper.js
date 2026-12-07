@@ -345,8 +345,11 @@
 
     /**
      * Copia el padrón del evento a IndexedDB para poder trabajar sin red:
-     * lee ./data/asistentes.json -> padron_asistentes y
-     * ./data/proveedores.json -> proveedores_logistica.
+     * lee asistentes.json -> padron_asistentes y
+     * proveedores.json -> proveedores_logistica.
+     * `rutaBase` es la carpeta de esos archivos, con la diagonal final; por
+     * defecto './data/'. `fetch` la resuelve contra la URL de quien llama, así
+     * que una página en una subcarpeta debe mandar la suya (p. ej. '../data/').
      * Regresa Promise<{ asistentes: n, proveedores: m }> con cuántos guardó.
      *
      * - Todo o nada: primero lee y valida los dos archivos; solo si están bien
@@ -357,16 +360,20 @@
      *   en el JSON.
      * - Funciona en la página y en el SW (usa `fetch`, no el DOM).
      */
-    cargarPadron: function () {
+    cargarPadron: function (rutaBase) {
+      var base = rutaBase || './data/';
+      var rutaAsistentes = base + 'asistentes.json';
+      var rutaProveedores = base + 'proveedores.json';
+
       return Promise.all([
-        leerJSON('./data/asistentes.json'),
-        leerJSON('./data/proveedores.json')
+        leerJSON(rutaAsistentes),
+        leerJSON(rutaProveedores)
       ]).then(function (archivos) {
         var asistentes = archivos[0];
         var proveedores = archivos[1];
 
-        validarLista(asistentes, './data/asistentes.json', 'folioBoleto');
-        validarLista(proveedores, './data/proveedores.json', 'idProveedor');
+        validarLista(asistentes, rutaAsistentes, 'folioBoleto');
+        validarLista(proveedores, rutaProveedores, 'idProveedor');
 
         return DB.abrir().then(function (bd) {
           return new Promise(function (resolve, reject) {
