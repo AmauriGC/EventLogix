@@ -28,6 +28,17 @@ self.VistaAcceso = (function () {
   var botonTomar = null;
   var botonCapturar = null;
 
+  // Credencial digital que se muestra al permitir el acceso.
+  var credencial = null;
+  var credencialFoto = null;
+  var credencialNombre = null;
+  var credencialDatos = null;
+  var credencialCodigo = null;
+
+  // Código visual: cuadrícula de 8 x 8 celdas de 10 px.
+  var CELDAS = 8;
+  var TAM_CELDA = 10;
+
   // Ingreso que ya pasó RN-01 y RN-02 y solo espera la foto.
   var pendiente = null;
 
@@ -164,9 +175,69 @@ self.VistaAcceso = (function () {
           self.Sync.encolar();
         }
         avisar('Acceso permitido', 'ok');
-        reiniciar();
+        mostrarCredencial(registro, datos.asistente);
         return registro;
       });
+  }
+
+  // Número a partir de un texto: cada carácter suma su código multiplicado
+  // por 31. El mismo texto siempre da el mismo número (es determinista).
+  // % 65537 mantiene el número chico para que no pierda precisión.
+  function hashTexto(texto) {
+    var hash = 0;
+    for (var i = 0; i < texto.length; i++) {
+      hash = (hash * 31 + texto.charCodeAt(i)) % 65537;
+    }
+    return hash;
+  }
+
+  // Dibuja una cuadrícula de 8 x 8 a partir del folioCheckIn. El hash del
+  // folio es la semilla; para cada celda se calcula el siguiente número con
+  // la fórmula (n * 75 + 74) % 65537 y la celda es negra si pasa de la mitad.
+  // Así folios casi iguales dan dibujos muy distintos.
+  // NO es un QR real: generar un QR requiere una librería y el proyecto no
+  // permite librerías; sirve como sello visual único de cada ingreso.
+  function dibujarCodigo(lienzo, folio) {
+    lienzo.width = CELDAS * TAM_CELDA;
+    lienzo.height = CELDAS * TAM_CELDA;
+    var ctx = lienzo.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.fillStyle = '#000000';
+
+    var numero = hashTexto(folio);
+    for (var fila = 0; fila < CELDAS; fila++) {
+      for (var columna = 0; columna < CELDAS; columna++) {
+        numero = (numero * 75 + 74) % 65537;
+        if (numero > 32768) {
+          ctx.fillRect(columna * TAM_CELDA, fila * TAM_CELDA, TAM_CELDA, TAM_CELDA);
+        }
+      }
+    }
+  }
+
+  function agregarDato(etiqueta, valor) {
+    var dato = document.createElement('p');
+    dato.className = 'credencial__dato';
+    dato.textContent = etiqueta + ': ' + valor; // textContent: los datos los captura alguien
+    credencialDatos.appendChild(dato);
+  }
+
+  // Muestra la credencial con la foto del registro (o la del padrón).
+  function mostrarCredencial(registro, asistente) {
+    credencialFoto.src = registro.fotoGafeteBase64 || asistente.fotoCredencialBase64 || '';
+    credencialFoto.alt = 'Foto de ' + asistente.nombreCompleto;
+    credencialNombre.textContent = asistente.nombreCompleto;
+
+    credencialDatos.textContent = ''; // borra los datos del asistente anterior
+    agregarDato('Pase', asistente.tipoPase);
+    agregarDato('Sala', nombreDeSala(registro.idSala));
+    agregarDato('Folio', registro.folioCheckIn);
+    agregarDato('Hora', horaLocal(registro.timestampIngreso));
+
+    dibujarCodigo(credencialCodigo, registro.folioCheckIn);
+    mostrarPaso(credencial);
   }
 
   // Flujo completo de un ingreso, en orden: RN-01 → RN-02 → RN-03.
@@ -420,6 +491,39 @@ self.VistaAcceso = (function () {
     contenedor.appendChild(panelFoto);
   }
 
+  function dibujarCredencial() {
+    credencial = document.createElement('article');
+    credencial.className = 'credencial';
+    credencial.hidden = true;
+
+    credencialFoto = document.createElement('img');
+    credencialFoto.className = 'credencial__foto';
+
+    credencialNombre = document.createElement('h3');
+    credencialNombre.className = 'credencial__nombre';
+
+    credencialDatos = document.createElement('div');
+    credencialDatos.className = 'credencial__datos';
+
+    credencialCodigo = document.createElement('canvas');
+    credencialCodigo.className = 'credencial__codigo';
+    credencialCodigo.setAttribute('role', 'img');
+    credencialCodigo.setAttribute('aria-label', 'Código visual del ingreso');
+
+    var botonSiguiente = document.createElement('button');
+    botonSiguiente.type = 'button';
+    botonSiguiente.className = 'boton boton--primario';
+    botonSiguiente.textContent = 'Siguiente asistente';
+    botonSiguiente.addEventListener('click', reiniciar);
+
+    credencial.appendChild(credencialFoto);
+    credencial.appendChild(credencialNombre);
+    credencial.appendChild(credencialDatos);
+    credencial.appendChild(credencialCodigo);
+    credencial.appendChild(botonSiguiente);
+    contenedor.appendChild(credencial);
+  }
+
   // Construye el formulario con createElement (nada de innerHTML).
   function dibujar() {
     formulario = document.createElement('form');
@@ -449,9 +553,10 @@ self.VistaAcceso = (function () {
     contenedor.appendChild(formulario);
     dibujarAlta();
     dibujarFoto();
+    dibujarCredencial();
     contenedor.appendChild(mensaje);
 
-    pasos = [formulario, panelAlta, panelFoto];
+    pasos = [formulario, panelAlta, panelFoto, credencial];
   }
 
   // Sin cargarPadron el store padron_asistentes está vacío y todo folio
