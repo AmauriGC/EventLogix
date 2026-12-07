@@ -43,7 +43,7 @@
 │   ├── reglas.js             Viridiana
 │   └── vistas/
 │       ├── acceso.js         Viridiana
-│       ├── proveedores.js    Viridiana (ver D1 en plan)
+│       ├── proveedores.js    Cristian (D1; usa Reglas.validarZona y Reglas.requiereEvidencia)
 │       ├── encuesta.js       Viridiana
 │       └── tablero.js        Viridiana
 ├── docs/
