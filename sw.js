@@ -11,6 +11,8 @@ var CACHE_SHELL = PREFIJO + 'shell-' + CACHE_VERSION;
 // Caché de ./data/*.json. No lleva versión: cada archivo caduca por su
 // cuenta según su TTL, así que no se borra al cambiar CACHE_VERSION.
 var CACHE_DATOS = PREFIJO + 'datos';
+// Carpeta data/ de la app (no cualquier ruta que contenga /data/).
+var URL_DATOS = new URL('./data/', self.registration.scope).href;
 var HORA = 60 * 60 * 1000;
 var TTL_DATOS = {
   'eventos.json': 24 * HORA,
@@ -109,8 +111,11 @@ function datosConTTL(peticion, ttl) {
       // No hay copia o ya caducó: se pide a la red y se guarda con fecha.
       return fetch(peticion)
         .then(function (respuesta) {
+          // Error del servidor (404, 500): no se guarda. Se usa la copia
+          // caducada si hay; si no, se regresa el error real para que quien
+          // llama vea "404" y no "falló la red".
           if (!respuesta.ok) {
-            throw new Error('HTTP ' + respuesta.status);
+            return enCache || respuesta;
           }
           return guardarConFecha(cache, peticion, respuesta);
         })
@@ -134,9 +139,10 @@ self.addEventListener('fetch', function (evento) {
   }
 
   // ./data/*.json con TTL según el archivo.
-  var ruta = new URL(peticion.url).pathname;
-  var archivo = ruta.split('/').pop();
-  if (ruta.indexOf('/data/') !== -1 && TTL_DATOS[archivo]) {
+  var url = new URL(peticion.url);
+  var sinQuery = url.origin + url.pathname;
+  var archivo = sinQuery.slice(URL_DATOS.length);
+  if (sinQuery.indexOf(URL_DATOS) === 0 && TTL_DATOS[archivo]) {
     evento.respondWith(datosConTTL(peticion, TTL_DATOS[archivo]));
     return;
   }
