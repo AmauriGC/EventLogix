@@ -229,6 +229,40 @@ El botón **Demo RN-07** guarda un acceso, lo marca como sincronizado e intenta 
 
 ![Demo RN-07: el registro sincronizado ya no se puede editar](./docs/img/db-demo-rn07.jpg)
 
+## Reglas de negocio (RN-01 a RN-07)
+
+Módulo 4 · Viridiana · código en [`js/reglas.js`](./js/reglas.js) y [`js/vistas/`](./js/vistas/) · contrato en [`docs/contratos.md`](./docs/contratos.md#8-reglasjs--objeto-global-reglas) · enunciado en [`docs/enunciado.md`](./docs/enunciado.md).
+
+`Reglas` **no toca el DOM**: cada función decide y regresa una Promesa con `{ ok, motivo, ... }`; la vista muestra el resultado. Todo se calcula con lo que ya está en el teléfono (IndexedDB y `data/eventos.json`), así que funciona sin red.
+
+### Dónde vive cada regla
+
+| Regla | Qué hace | Dónde vive | Estado |
+|---|---|---|---|
+| **RN-01** Doble check-in | Busca el folio en `padron_asistentes` y sus ingresos en `outbox_accesos`. Un folio entra **una vez por sala por día** (D5: turno = día local). El intento bloqueado se guarda como `duplicado_bloqueado` (D2) | `Reglas.validarCheckIn` | ✅ |
+| **RN-02** Aforo por sala | Bloquea si `aforoActual >= cupoMaximo` y sugiere una sala alterna con lugar (D4) | `Reglas.validarAforo`, `Reglas.aforoPorSala` (tablero) | ✅ |
+| **RN-03** Credencial en sitio | Pide foto en alta en sitio o si el asistente no tiene foto. La alta se guarda primero en `padron_asistentes`; la cámara `user` se abre después de `App.prePermiso` | `Reglas.requiereFoto` + vista Acceso | Regla ✅ · vista en progreso |
+| **RN-04** Zona de descarga | Puerta exterior: más de **100 m** = `fuera_zona_descarga`. Puerta techada (`esInteriorSinGPS`) o **cualquier error de GPS** = Plan B manual (andén) | `Reglas.validarZona` · la vista de proveedores es de Cristian (D1) | ✅ |
+| **RN-05** Evidencia de incidencia | Exige foto si la entrega es `incompleta`, `danada` o llegó menos de lo pactado; cámara `environment` | `Reglas.requiereEvidencia` (la vista la llama, D1) | ✅ |
+| **RN-06** Compresión | `<canvas>` a 600 px (retratos) y 800 px (logística), JPEG 0.7, antes de guardar | `js/camera-helper.js` · Cristian | Referencia |
+| **RN-07** Kiosco e inmutabilidad | La encuesta se guarda en el outbox y se reinicia sola a los 3 s. Lo `sincronizado` ya no se edita | `js/vistas/encuesta.js` · `DB.actualizar` (Maximiliano) | ✅ |
+
+**Plan B con cualquier error de GPS.** `Geo.obtenerPosicion` rechaza con un texto (`'TIMEOUT'`, `'DENEGADO'`, `'NO_DISPONIBLE'`, `'CANCELADO'`). `validarZona` manda a `plan_b_manual` toda posición que no traiga `lat` numérico, incluido `null`: un texto no tiene `.lat`, la distancia daría `NaN` y `NaN > 100` es `false`, o sea "dentro de zona" sin GPS.
+
+### Motivos que regresan las reglas
+
+| Resultado | Regla | Qué significa |
+|---|---|---|
+| `motivo: 'NO_EN_PADRON'` | RN-01 | El folio no está en el padrón local |
+| `motivo: 'DOBLE_CHECKIN'` | RN-01 | Ya entró hoy a esa sala (o trae `yaIngreso: true` del padrón). Trae `horaPrevia` para la alerta roja (`null` si vino del padrón) |
+| `motivo: 'SALA_LLENA'` | RN-02 | `aforoActual >= cupoMaximo`. Trae `salaAlterna` (la primera con lugar) o `null` |
+| `motivo: 'SALA_NO_EXISTE'` | RN-02 | El `idSala` no está en `eventos.json` |
+| `requiere: true` | RN-03 | Alta en sitio o asistente sin `fotoCredencialBase64`: hay que tomar retrato |
+| `validacionZona: 'dentro_zona'` | RN-04 | A 100 m o menos de la puerta; trae `distanciaMetros` |
+| `validacionZona: 'fuera_zona_descarga'` | RN-04 | A más de 100 m (`ok: false`); trae `distanciaMetros` |
+| `validacionZona: 'plan_b_manual'` | RN-04 | Puerta interior o sin posición: se pide el número de andén |
+| `motivo: 'INCOMPLETA'` · `'DANADA'` · `'CANTIDAD_MENOR'` | RN-05 | Incidencia que exige foto de evidencia (`motivo: null` si no hay) |
+
 ## Cómo probarla localmente
 
 Los Service Workers necesitan `localhost` o HTTPS. Desde la raíz del repo:
