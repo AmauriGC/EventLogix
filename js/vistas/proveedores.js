@@ -112,7 +112,7 @@ self.VistaProveedores = (function () {
     }
     detalleProveedor.textContent = 'Pactado: ' + proveedor.cantidadPactada + ' · ' +
       proveedor.recursoEntregado + ' · ' + proveedor.horaPactada + ' h';
-    campoCantidad.value = proveedor.cantidadPactada;
+    campoCantidad.value = String(proveedor.cantidadPactada);
   }
 
   function dibujarEntrega() {
