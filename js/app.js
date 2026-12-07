@@ -70,6 +70,22 @@ self.App = (function () {
     window.addEventListener('offline', actualizarEstadoRed);
     actualizarEstadoRed();
     mostrarGuiaIOS();
+    registrarServiceWorker();
+  }
+
+  // Ruta con ./ para que el alcance del SW sea solo la carpeta de la app.
+  function registrarServiceWorker() {
+    if (!('serviceWorker' in navigator)) {
+      return;
+    }
+
+    navigator.serviceWorker.register('./sw.js')
+      .then(function (registro) {
+        console.log('[EventLogix] Service Worker registrado en', registro.scope);
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo registrar el Service Worker:', error);
+      });
   }
 
   document.addEventListener('DOMContentLoaded', iniciar);
