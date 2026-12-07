@@ -8,6 +8,11 @@
   'use strict';
 
   var TIMEOUT_POR_DEFECTO = 10000; // 10 s
+  var RADIO_TIERRA_METROS = 6371000; // radio medio de la Tierra
+
+  function aRadianes(grados) {
+    return grados * Math.PI / 180;
+  }
 
   // Los códigos de GeolocationPositionError traducidos a texto, para que la
   // vista decida: con 'TIMEOUT' (muelle techado o subterráneo) pasa al Plan B.
@@ -52,6 +57,27 @@
           }
         );
       });
+    },
+
+    /**
+     * Distancia en metros entre dos puntos (lat/lng en grados) con la
+     * fórmula de Haversine. Toma en cuenta que la Tierra es una esfera:
+     * restar coordenadas directo no sirve, porque un grado de longitud mide
+     * distinto según la latitud.
+     */
+    distanciaMetros: function (lat1, lng1, lat2, lng2) {
+      var dLat = aRadianes(lat2 - lat1);
+      var dLng = aRadianes(lng2 - lng1);
+
+      // a = sen²(Δlat/2) + cos(lat1) · cos(lat2) · sen²(Δlng/2)
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(aRadianes(lat1)) * Math.cos(aRadianes(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+
+      // c = ángulo entre los dos puntos visto desde el centro de la Tierra
+      var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+      return RADIO_TIERRA_METROS * c;
     }
   };
 
