@@ -32,37 +32,56 @@
   var conexion = null;
 
   /**
-   * Corre UNA operación dentro de una transacción y regresa su resultado.
-   * - `operacion(store)` recibe el IDBObjectStore y regresa la IDBRequest.
+   * Corre una operación dentro de UNA transacción y regresa su resultado.
+   * - `operacion(store, control)` recibe el IDBObjectStore.
+   *   · Caso simple (guardar, obtener...): regresa la IDBRequest y la
+   *     Promesa resuelve con su `result`.
+   *   · Caso leer-y-escribir (marcarSincronizado, actualizar): no regresa
+   *     nada; lee con `store.get`, y dentro de su `onsuccess` decide. Como
+   *     todo ocurre en la misma transacción, nadie puede colar un cambio
+   *     entre la lectura y la escritura. Usa `control.resolverCon(valor)`
+   *     para fijar lo que regresa la Promesa y `control.rechazarCon(error)`
+   *     para cancelar la transacción (no se guarda nada) con su propio error.
    * - Resuelve en `tx.oncomplete` (cuando los datos ya quedaron confirmados
    *   en disco) y NO en `request.onsuccess`, que corre antes del commit y
    *   podría avisar "listo" de algo que luego se aborta.
    * - Rechaza en `tx.onerror` / `tx.onabort`. Los errores que IndexedDB lanza
-   *   al instante (store inexistente, objeto sin la clave) también rechazan,
-   *   porque ocurren dentro del `.then`.
+   *   al instante (store inexistente, objeto sin la clave) también rechazan.
    */
   function ejecutar(nombreStore, modo, operacion) {
     return DB.abrir().then(function (bd) {
       return new Promise(function (resolve, reject) {
         var tx;
         var peticion;
+        var resultado;
+        var errorPropio = null;
+
+        var control = {
+          resolverCon: function (valor) {
+            resultado = valor;
+          },
+          rechazarCon: function (error) {
+            errorPropio = error;
+            tx.abort();
+          }
+        };
 
         try {
           tx = bd.transaction(nombreStore, modo);
-          peticion = operacion(tx.objectStore(nombreStore));
+          peticion = operacion(tx.objectStore(nombreStore), control);
         } catch (error) {
           reject(falla(nombreStore, error));
           return;
         }
 
         tx.oncomplete = function () {
-          resolve(peticion.result);
+          resolve(peticion ? peticion.result : resultado);
         };
         tx.onerror = function () {
-          reject(falla(nombreStore, tx.error));
+          reject(errorPropio || falla(nombreStore, tx.error));
         };
         tx.onabort = function () {
-          reject(falla(nombreStore, tx.error));
+          reject(errorPropio || falla(nombreStore, tx.error));
         };
       });
     });
@@ -192,6 +211,92 @@
      */
     pendientes: function (nombreStore) {
       return DB.buscarPorIndice(nombreStore, 'estatusSync', 'pendiente');
+    },
+
+    /**
+     * Pasa un registro del outbox de 'pendiente' a 'sincronizado' y guarda
+     * `fechaSync` (ISO 8601). Lo llama el sync cuando la API confirma el envío.
+     * Regresa Promise<objeto actualizado>. Es idempotente: si ya estaba
+     * sincronizado conserva su `fechaSync` original y resuelve igual, para que
+     * un reintento del sync no falle. Rechaza si el registro no existe o si es un
+     * 'duplicado_bloqueado'.
+     */
+    marcarSincronizado: function (nombreStore, clave) {
+      return ejecutar(nombreStore, 'readwrite', function (store, control) {
+        var lectura = store.get(clave);
+
+        lectura.onsuccess = function () {
+          var registro = lectura.result;
+
+          if (!registro) {
+            control.rechazarCon(
+              new Error('No existe el registro ' + clave + ' en ' + nombreStore)
+            );
+            return;
+          }
+
+          // Un intento duplicado es bitácora local: nunca se envía (D2).
+          if (registro.estatusSync === 'duplicado_bloqueado') {
+            control.rechazarCon(
+              new Error('El registro ' + clave + ' es un duplicado bloqueado y no se puede sincronizar')
+            );
+            return;
+          }
+
+          if (registro.estatusSync !== 'sincronizado') {
+            registro.estatusSync = 'sincronizado';
+            registro.fechaSync = new Date().toISOString();
+            store.put(registro);
+          }
+
+          control.resolverCon(registro);
+        };
+      });
+    },
+
+    /**
+     * Actualiza un registro que ya existe. RN-07: si el registro guardado ya
+     * está 'sincronizado' NO se puede editar y la Promesa rechaza; no se
+     * escribe nada. Regresa Promise<clave>. Rechaza también si no existe
+     * (para crear registros nuevos se usa `guardar`).
+     *
+     * La revisión se hace sobre lo que hay GUARDADO, no sobre el objeto que
+     * llega: así no se puede saltar la regla mandando `estatusSync: 'pendiente'`.
+     * El `estatusSync` guardado se conserva: `actualizar` no lo puede cambiar.
+     */
+    actualizar: function (nombreStore, objeto) {
+      return ejecutar(nombreStore, 'readwrite', function (store, control) {
+        var clave = objeto && objeto[store.keyPath];
+        var lectura = store.get(clave);
+
+        lectura.onsuccess = function () {
+          var guardado = lectura.result;
+
+          if (!guardado) {
+            control.rechazarCon(
+              new Error('No existe el registro ' + clave + ' en ' + nombreStore + ' para actualizar')
+            );
+            return;
+          }
+
+          if (guardado.estatusSync === 'sincronizado') {
+            control.rechazarCon(
+              new Error('El registro ' + clave + ' ya está sincronizado y no se puede editar (RN-07)')
+            );
+            return;
+          }
+
+          // El estatus solo lo cambia marcarSincronizado: se conserva el guardado.
+          if (guardado.estatusSync !== undefined) {
+            objeto.estatusSync = guardado.estatusSync;
+          }
+
+          var escritura = store.put(objeto);
+          escritura.onsuccess = function () {
+            control.resolverCon(escritura.result);
+          };
+        };
+      });
     },
 
     /**
