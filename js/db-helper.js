@@ -181,6 +181,20 @@
     },
 
     /**
+     * Regresa los registros de un outbox que todavía faltan por enviar:
+     * solo los que tienen `estatusSync === 'pendiente'`. Ignora a propósito
+     * los `sincronizado` (ya se enviaron) y los `duplicado_bloqueado`
+     * (bitácora local de intentos de doble check-in que el sync no debe
+     * mandar, decisión D2). Es lo que lee `Sync.sincronizarOutbox()`.
+     *
+     * Solo aplica a los stores outbox, que son los que tienen el índice
+     * `estatusSync`; con un store de catálogo rechaza con un error claro.
+     */
+    pendientes: function (nombreStore) {
+      return DB.buscarPorIndice(nombreStore, 'estatusSync', 'pendiente');
+    },
+
+    /**
      * Crea los 4 Object Stores con su keyPath e índices (docs/contratos.md §3).
      * Se llama solo desde onupgradeneeded, que es el único lugar donde
      * IndexedDB permite crear stores. Si un store ya existe no se vuelve a
