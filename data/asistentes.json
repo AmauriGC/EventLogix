@@ -1,0 +1,146 @@
+[
+  {
+    "folioBoleto": "BOL-0001",
+    "nombreCompleto": "Ana Lucía Martínez Ruiz",
+    "correo": "ana.martinez@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzFFODhFNSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkFMPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0002",
+    "nombreCompleto": "Bruno Hernández Salgado",
+    "correo": "bruno.hernandez@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0003",
+    "nombreCompleto": "Carla Domínguez Ortega",
+    "correo": "carla.dominguez@ejemplo.com",
+    "tipoPase": "vip",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iI0U1MzkzNSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkNEPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0004",
+    "nombreCompleto": "Diego Ramírez Fuentes",
+    "correo": "diego.ramirez@ejemplo.com",
+    "tipoPase": "ponente",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzhFMjRBQSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkRSPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0005",
+    "nombreCompleto": "Elena Castillo Morán",
+    "correo": "elena.castillo@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iI0ZCOEMwMCIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkVDPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0006",
+    "nombreCompleto": "Fernando Aguilar Pineda",
+    "correo": "fernando.aguilar@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0007",
+    "nombreCompleto": "Gabriela Torres Medina",
+    "correo": "gabriela.torres@ejemplo.com",
+    "tipoPase": "vip",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzFFODhFNSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkdUPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0008",
+    "nombreCompleto": "Héctor Vázquez Luna",
+    "correo": "hector.vazquez@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzQzQTA0NyIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkhWPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0009",
+    "nombreCompleto": "Isabel Navarro Campos",
+    "correo": "isabel.navarro@ejemplo.com",
+    "tipoPase": "ponente",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0010",
+    "nombreCompleto": "Jorge Mendoza Rosales",
+    "correo": "jorge.mendoza@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzhFMjRBQSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkpNPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0011",
+    "nombreCompleto": "Karla Jiménez Bautista",
+    "correo": "karla.jimenez@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iI0ZCOEMwMCIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPktKPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0012",
+    "nombreCompleto": "Luis Ángel Flores Ríos",
+    "correo": "luis.flores@ejemplo.com",
+    "tipoPase": "vip",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0013",
+    "nombreCompleto": "Mariana Soto Cervantes",
+    "correo": "mariana.soto@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzFFODhFNSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPk1TPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0014",
+    "nombreCompleto": "Nicolás Guerrero Peña",
+    "correo": "nicolas.guerrero@ejemplo.com",
+    "tipoPase": "ponente",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzQzQTA0NyIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPk5HPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0015",
+    "nombreCompleto": "Olivia Reyes Carrillo",
+    "correo": "olivia.reyes@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0016",
+    "nombreCompleto": "Pablo Estrada Núñez",
+    "correo": "pablo.estrada@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iIzhFMjRBQSIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlBFPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0017",
+    "nombreCompleto": "Rocío Delgado Ibarra",
+    "correo": "rocio.delgado@ejemplo.com",
+    "tipoPase": "vip",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iI0ZCOEMwMCIvPjx0ZXh0IHg9IjQ4IiB5PSI2MCIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlJEPC90ZXh0Pjwvc3ZnPg==",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "BOL-0018",
+    "nombreCompleto": "Santiago Morales Vega",
+    "correo": "santiago.morales@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  }
+]
