@@ -11,6 +11,8 @@
 (function (global) {
   'use strict';
 
+  var CALIDAD_JPEG = 0.7; // RN-06
+
   // La cámara que está prendida ahora. Se guarda para poder apagarla.
   var streamActual = null;
 
@@ -112,6 +114,35 @@
      */
     detener: function () {
       apagarTracks();
+    },
+
+    /**
+     * Toma la foto del cuadro actual del video y la comprime (RN-06).
+     * - Dibuja en un <canvas> que nunca se agrega a la página.
+     * - Escala a `anchoMax` (600 retrato, 800 logística) respetando la
+     *   proporción; si la cámara da menos, no se agranda.
+     * - JPEG calidad 0.7: una foto de 600 px pesa decenas de KB en vez de
+     *   varios MB, así cabe en IndexedDB y en el POST del sync.
+     * Regresa Promise<string> con el data URL 'data:image/jpeg;base64,...'.
+     */
+    capturar: function (videoEl, anchoMax) {
+      return new Promise(function (resolve, reject) {
+        if (!videoEl || !videoEl.videoWidth) {
+          reject(new Error('La cámara todavía no tiene imagen; llama primero a Camara.iniciar'));
+          return;
+        }
+
+        var limite = anchoMax || Camara.ANCHO_RETRATO;
+        var ancho = Math.min(limite, videoEl.videoWidth);
+        var alto = Math.round(videoEl.videoHeight * (ancho / videoEl.videoWidth));
+
+        var lienzo = global.document.createElement('canvas');
+        lienzo.width = ancho;
+        lienzo.height = alto;
+        lienzo.getContext('2d').drawImage(videoEl, 0, 0, ancho, alto);
+
+        resolve(lienzo.toDataURL('image/jpeg', CALIDAD_JPEG));
+      });
     }
   };
 
