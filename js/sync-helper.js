@@ -109,6 +109,7 @@
   var Sync = {
     API_URL: API_URL,
     LIMITE_ENVIO: LIMITE_ENVIO,
+    ETIQUETA: 'sync-outbox', // etiqueta del evento sync del Service Worker
 
     /**
      * Envía los pendientes de AMBOS outbox, cada registro por separado.
