@@ -43,7 +43,7 @@
 │   ├── reglas.js             Viridiana
 │   └── vistas/
 │       ├── acceso.js         Viridiana
-│       ├── proveedores.js    Viridiana (ver D1 en plan)
+│       ├── proveedores.js    Cristian (D1; usa Reglas.validarZona y Reglas.requiereEvidencia)
 │       ├── encuesta.js       Viridiana
 │       └── tablero.js        Viridiana
 ├── docs/
@@ -94,7 +94,7 @@
 
 | Función | Regresa | Notas |
 |---|---|---|
-| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores) |
+| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores). Rechaza con `'DENEGADO'` o `'NO_DISPONIBLE'` (mismos códigos que `Geo`) |
 | `Camara.cambiar(videoEl, modo)` | `Promise<MediaStream>` | **Primero** hace `track.stop()` de todos los tracks |
 | `Camara.detener()` | — | Apaga todos los tracks; llamarlo al salir de la vista |
 | `Camara.capturar(videoEl, anchoMax)` | `Promise<string>` | Base64 JPEG calidad 0.7 desde un `<canvas>` oculto (RN-06) |
@@ -166,11 +166,20 @@ App.prePermiso('Cámara', 'Necesitamos tu foto para tu gafete digital.')
 
 | Función | Regla |
 |---|---|
-| `Reglas.validarCheckIn(folioBoleto, idSala)` | RN-01: si ya entró, `{ ok: false, horaPrevia }` |
-| `Reglas.validarAforo(idSala)` | RN-02: si está llena, `{ ok: false, salaAlterna }` |
-| `Reglas.requiereFoto(asistente)` | RN-03: alta en sitio o sin foto |
-| `Reglas.validarZona(puerta, posicion)` | RN-04: `dentro_zona`, `fuera_zona_descarga` o `plan_b_manual` |
-| `Reglas.requiereEvidencia(entrega, proveedor)` | RN-05: incompleta, dañada o cantidad menor |
+| `Reglas.validarCheckIn(folioBoleto, idSala)` | RN-01: si ya entró a esa sala hoy, `{ ok: false, motivo: 'DOBLE_CHECKIN', horaPrevia }` y guarda el intento como `duplicado_bloqueado` (D2, D5). Si el folio no está en el padrón, `{ ok: false, motivo: 'NO_EN_PADRON' }` |
+| `Reglas.validarAforo(idSala)` | RN-02: si está llena, `{ ok: false, motivo: 'SALA_LLENA', aforoActual, cupoMaximo, salaAlterna }`; si la sala no existe, `motivo: 'SALA_NO_EXISTE'` (D4) |
+| `Reglas.requiereFoto(asistente)` | RN-03: `{ ok: true, requiere }`; `requiere` es `true` en alta en sitio o sin foto |
+| `Reglas.validarZona(puerta, posicion)` | RN-04: `validacionZona` = `dentro_zona`, `fuera_zona_descarga` o `plan_b_manual`, con `distanciaMetros` |
+| `Reglas.requiereEvidencia(entrega, proveedor)` | RN-05: `{ ok: true, requiere, motivo }`; `motivo` = `INCOMPLETA`, `DANADA`, `CANTIDAD_MENOR` o `null` |
+
+Funciones de apoyo que usan las vistas:
+
+| Función | Regresa |
+|---|---|
+| `Reglas.registrarIngreso(folioBoleto, idSala, fotoGafeteBase64, metodoValidacion)` | `Promise<RegistroAcceso>`: guarda el ingreso válido en `outbox_accesos` como `pendiente` |
+| `Reglas.aforoPorSala()` | `Promise<Array<{ idSala, nombreSala, aforoActual, cupoMaximo }>>` para el tablero |
+| `Reglas.cargarEvento()` | `Promise<EventosYSalas>`: lee `./data/eventos.json` una vez y lo guarda en memoria |
+| `Reglas.generarFolio(prefijo)` | `string` con formato `PREFIJO-timestamp-NNNN` (`CHK`, `DUP`, `LOG`, `ENC`) |
 
 ---
 
@@ -199,6 +208,8 @@ App.prePermiso('Cámara', 'Necesitamos tu foto para tu gafete digital.')
 ### `EntregaLogisticaYEvaluacion` → `outbox_logistica_encuestas`
 
 `folioRegistro`, `tipoRegistro` (`recepcion_proveedor` · `encuesta_salida`), `idProveedor`, `cantidadRecibida`, `condicionEntrega` (`completa` · `incompleta` · `danada`), `coordenadasPuerta` (`{ lat, lng, precisionMetros }`), `evidenciaFotoBase64`, `calificacionEstrellas` (1–5), `estatusSync`
+
+Campos extra de `encuesta_salida`: `comentario` (opcional, máx. 200 caracteres) y `timestamp` (fecha ISO de la respuesta).
 
 Campos propuestos (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
 
