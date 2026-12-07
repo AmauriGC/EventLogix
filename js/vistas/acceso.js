@@ -73,6 +73,90 @@ self.VistaAcceso = (function () {
     return encontrada.length > 0 ? encontrada[0].nombreSala : idSala;
   }
 
+  // Hora local HH:MM de una fecha ISO (la del ingreso previo o la del registro).
+  function horaLocal(fechaISO) {
+    var fecha = new Date(fechaISO);
+    var horas = String(fecha.getHours()).padStart(2, '0');
+    var minutos = String(fecha.getMinutes()).padStart(2, '0');
+    return horas + ':' + minutos;
+  }
+
+  // RN-01: el aviso rojo dice quién y a qué hora entró. horaPrevia es null
+  // cuando el padrón ya lo trae como ingresado (no sabemos la hora).
+  function avisarDobleCheckIn(resultado) {
+    var nombre = resultado.asistente ? resultado.asistente.nombreCompleto : 'Este folio';
+    var detalle = resultado.horaPrevia
+      ? 'ya ingresó a esta sala a las ' + horaLocal(resultado.horaPrevia)
+      : 'ya tiene un ingreso registrado';
+    avisar('Acceso bloqueado: ' + nombre + ' ' + detalle, 'error');
+  }
+
+  // RN-02: sala llena en rojo, con la sugerencia de otra sala con lugar.
+  function avisarAforo(resultado) {
+    if (resultado.motivo === 'SALA_LLENA') {
+      var sugerencia = resultado.salaAlterna
+        ? 'Sugerencia: ' + resultado.salaAlterna.nombreSala
+        : 'No hay salas con lugar.';
+      avisar('Sala llena (' + resultado.aforoActual + '/' + resultado.cupoMaximo + '). ' +
+        sugerencia, 'error');
+      return;
+    }
+    avisar('La sala elegida no existe en el evento.', 'error');
+  }
+
+  // Guarda el ingreso en el outbox como 'pendiente' y pide sincronizar.
+  function registrar(datos, foto) {
+    return Reglas.registrarIngreso(datos.folio, datos.idSala, foto, datos.metodo)
+      .then(function (registro) {
+        // Sync puede no existir todavía; si no está, el registro sigue
+        // pendiente en el outbox y se enviará cuando exista el módulo.
+        if (self.Sync && typeof self.Sync.encolar === 'function') {
+          self.Sync.encolar();
+        }
+        avisar('Acceso permitido', 'ok');
+        campoFolio.value = '';
+        return registro;
+      });
+  }
+
+  // Flujo completo de un ingreso, en orden: RN-01 → RN-02 → RN-03.
+  // Cada paso es una promesa; si una regla bloquea, se avisa y la cadena
+  // termina ahí (regresa sin seguir al siguiente paso).
+  // metodo: 'padron_local' o 'alta_sitio'.
+  function procesarIngreso(folio, idSala, metodo) {
+    return Reglas.validarCheckIn(folio, idSala).then(function (checkIn) {
+      if (checkIn.motivo === 'DOBLE_CHECKIN') {
+        avisarDobleCheckIn(checkIn);
+        return;
+      }
+      if (checkIn.motivo === 'NO_EN_PADRON') {
+        avisar('El folio ' + folio + ' no está en el padrón. Puedes darlo de alta.', 'info');
+        return;
+      }
+
+      return Reglas.validarAforo(idSala).then(function (aforo) {
+        if (!aforo.ok) {
+          avisarAforo(aforo);
+          return;
+        }
+
+        return Reglas.requiereFoto(checkIn.asistente).then(function (foto) {
+          var datos = {
+            folio: folio,
+            idSala: idSala,
+            metodo: metodo,
+            asistente: checkIn.asistente
+          };
+          if (foto.requiere) {
+            avisar('Este asistente necesita foto para su credencial.', 'info');
+            return;
+          }
+          return registrar(datos, checkIn.asistente.fotoCredencialBase64);
+        });
+      });
+    });
+  }
+
   function validar(evento) {
     evento.preventDefault(); // el formulario no debe recargar la página
     limpiarMensaje();
@@ -87,6 +171,16 @@ self.VistaAcceso = (function () {
       avisar('No hay salas cargadas. Recarga la app con internet.', 'error');
       return;
     }
+
+    ponerOcupado(true);
+    procesarIngreso(folio, selectSala.value, 'padron_local')
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo validar el ingreso:', error);
+        avisar('No se pudo validar el ingreso. Intenta de nuevo.', 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
   }
 
   // Construye el formulario con createElement (nada de innerHTML).
