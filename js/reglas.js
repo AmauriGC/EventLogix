@@ -194,6 +194,49 @@ self.Reglas = (function () {
     return Promise.resolve({ ok: true, requiere: requiere });
   }
 
+  // TEMPORAL: respaldo por si geo-helper.js (Cristian) aún no existe.
+  // Se borra al integrar y se usa solo Geo.distanciaMetros.
+  function haversineLocal(lat1, lng1, lat2, lng2) {
+    var RADIO_TIERRA = 6371000; // metros
+    var aRad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * aRad;
+    var dLng = (lng2 - lng1) * aRad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * aRad) * Math.cos(lat2 * aRad) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return RADIO_TIERRA * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // RN-04: dentro de 100 m de la puerta, fuera de zona, o Plan B manual
+  // cuando la puerta es techada o el GPS no respondió.
+  function validarZona(puerta, posicion) {
+    if (puerta.esInteriorSinGPS || !posicion || posicion === 'TIMEOUT') {
+      return Promise.resolve({ ok: true, validacionZona: 'plan_b_manual' });
+    }
+
+    var hayGeo = typeof Geo !== 'undefined';
+    var calcular = hayGeo ? Geo.distanciaMetros : haversineLocal;
+    var umbral = hayGeo && Geo.RADIO_DESCARGA_METROS ? Geo.RADIO_DESCARGA_METROS : 100;
+
+    var distanciaMetros = Math.round(
+      calcular(posicion.lat, posicion.lng, puerta.latitudRef, puerta.longitudRef)
+    );
+
+    if (distanciaMetros > umbral) {
+      return Promise.resolve({
+        ok: false,
+        validacionZona: 'fuera_zona_descarga',
+        distanciaMetros: distanciaMetros
+      });
+    }
+
+    return Promise.resolve({
+      ok: true,
+      validacionZona: 'dentro_zona',
+      distanciaMetros: distanciaMetros
+    });
+  }
+
   return {
     cargarEvento: cargarEvento,
     generarFolio: generarFolio,
@@ -201,6 +244,7 @@ self.Reglas = (function () {
     registrarIngreso: registrarIngreso,
     validarAforo: validarAforo,
     aforoPorSala: aforoPorSala,
-    requiereFoto: requiereFoto
+    requiereFoto: requiereFoto,
+    validarZona: validarZona
   };
 })();
