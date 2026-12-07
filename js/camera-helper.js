@@ -1,0 +1,98 @@
+/*
+ * camera-helper.js · Módulo 3 · Cámara para gafete y evidencia
+ *
+ * Script clásico: expone el objeto global `Camara` colgado de `self`.
+ * No toca el DOM de la app: solo usa el <video> que le pasa la vista.
+ * Toda función asíncrona regresa una Promesa (.then / .catch).
+ *
+ * El <video> lo pone la vista y SIEMPRE lleva `autoplay playsinline muted`:
+ * sin `playsinline`, Safari en iPhone abre el video en pantalla completa.
+ */
+(function (global) {
+  'use strict';
+
+  // La cámara que está prendida ahora. Se guarda para poder apagarla.
+  var streamActual = null;
+
+  // Apaga TODOS los tracks del stream actual. Si no se apagan, el sensor
+  // sigue ocupado (el foco de la cámara se queda encendido) y en muchos
+  // teléfonos no se puede abrir la otra cámara.
+  function apagarTracks() {
+    if (streamActual) {
+      streamActual.getTracks().forEach(function (track) {
+        track.stop();
+      });
+      streamActual = null;
+    }
+  }
+
+  // Traduce los errores de getUserMedia a los mismos códigos que usa Geo,
+  // para que la vista los maneje igual.
+  function codigoDeError(error) {
+    var nombre = error && error.name;
+    if (nombre === 'NotAllowedError' || nombre === 'SecurityError') {
+      return 'DENEGADO';
+    }
+    if (nombre === 'NotFoundError' || nombre === 'OverconstrainedError' ||
+        nombre === 'NotReadableError') {
+      return 'NO_DISPONIBLE';
+    }
+    return error;
+  }
+
+  // Espera a que el video conozca su tamaño (videoWidth) y empieza a
+  // reproducir. Así, cuando la Promesa resuelve, ya se puede capturar.
+  function esperarVideo(videoEl) {
+    return new Promise(function (resolve) {
+      if (videoEl.readyState >= 1) {
+        resolve();
+        return;
+      }
+      videoEl.addEventListener('loadedmetadata', function () {
+        resolve();
+      }, { once: true });
+    }).then(function () {
+      // `autoplay` casi siempre basta; play() es por si el navegador no
+      // arrancó solo. Si lo rechaza, el video igual ya tiene imagen.
+      return videoEl.play().catch(function () {});
+    });
+  }
+
+  var Camara = {
+    ANCHO_RETRATO: 600,   // gafete (RN-03)
+    ANCHO_LOGISTICA: 800, // evidencia de proveedores (RN-05)
+
+    /**
+     * Prende la cámara y la muestra en `videoEl`.
+     * `modo`: 'user' (frontal, gafete) o 'environment' (trasera, proveedores).
+     * Regresa Promise<MediaStream>. Rechaza con 'DENEGADO' si la persona no
+     * dio permiso o 'NO_DISPONIBLE' si no hay cámara.
+     * Solo se llama DESPUÉS de App.prePermiso (regla del profe).
+     */
+    iniciar: function (videoEl, modo) {
+      if (!global.navigator.mediaDevices || !global.navigator.mediaDevices.getUserMedia) {
+        return Promise.reject('NO_DISPONIBLE');
+      }
+
+      // Si ya había una cámara prendida, se apaga antes de abrir otra.
+      apagarTracks();
+
+      return global.navigator.mediaDevices.getUserMedia({
+        video: { facingMode: modo || 'user' },
+        audio: false
+      })
+        .then(function (stream) {
+          streamActual = stream;
+          videoEl.srcObject = stream;
+          return esperarVideo(videoEl).then(function () {
+            return stream;
+          });
+        })
+        .catch(function (error) {
+          throw codigoDeError(error);
+        });
+    }
+  };
+
+  global.Camara = Camara;
+})(self);
