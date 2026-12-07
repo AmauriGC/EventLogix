@@ -229,6 +229,75 @@ El botón **Demo RN-07** guarda un acceso, lo marca como sincronizado e intenta 
 
 ![Demo RN-07: el registro sincronizado ya no se puede editar](./docs/img/db-demo-rn07.jpg)
 
+## Reglas de negocio (RN-01 a RN-07)
+
+Módulo 4 · Viridiana · código en [`js/reglas.js`](./js/reglas.js) y [`js/vistas/`](./js/vistas/) · contrato en [`docs/contratos.md`](./docs/contratos.md#8-reglasjs--objeto-global-reglas) · enunciado en [`docs/enunciado.md`](./docs/enunciado.md).
+
+`Reglas` **no toca el DOM**: cada función decide y regresa una Promesa con `{ ok, motivo, ... }`; la vista muestra el resultado. Todo se calcula con lo que ya está en el teléfono (IndexedDB y `data/eventos.json`), así que funciona sin red.
+
+### Dónde vive cada regla
+
+| Regla | Qué hace | Dónde vive | Estado |
+|---|---|---|---|
+| **RN-01** Doble check-in | Busca el folio en `padron_asistentes` y sus ingresos en `outbox_accesos`. Un folio entra **una vez por sala por día** (D5: turno = día local). El intento bloqueado se guarda como `duplicado_bloqueado` (D2) | `Reglas.validarCheckIn` | ✅ |
+| **RN-02** Aforo por sala | Bloquea si `aforoActual >= cupoMaximo` y sugiere una sala alterna con lugar (D4) | `Reglas.validarAforo`, `Reglas.aforoPorSala` (tablero) | ✅ |
+| **RN-03** Credencial en sitio | Pide foto en alta en sitio o si el asistente no tiene foto. La alta se guarda primero en `padron_asistentes`; la cámara `user` se abre después de `App.prePermiso` | `Reglas.requiereFoto` + vista Acceso | Regla ✅ · vista en progreso |
+| **RN-04** Zona de descarga | Puerta exterior: más de **100 m** = `fuera_zona_descarga`. Puerta techada (`esInteriorSinGPS`) o **cualquier error de GPS** = Plan B manual (andén) | `Reglas.validarZona` · la vista de proveedores es de Cristian (D1) | ✅ |
+| **RN-05** Evidencia de incidencia | Exige foto si la entrega es `incompleta`, `danada` o llegó menos de lo pactado; cámara `environment` | `Reglas.requiereEvidencia` (la vista la llama, D1) | ✅ |
+| **RN-06** Compresión | `<canvas>` a 600 px (retratos) y 800 px (logística), JPEG 0.7, antes de guardar | `js/camera-helper.js` · Cristian | Referencia |
+| **RN-07** Kiosco e inmutabilidad | La encuesta se guarda en el outbox y se reinicia sola a los 3 s. Lo `sincronizado` ya no se edita | `js/vistas/encuesta.js` · `DB.actualizar` (Maximiliano) | ✅ |
+
+**Plan B con cualquier error de GPS.** `Geo.obtenerPosicion` rechaza con un texto (`'TIMEOUT'`, `'DENEGADO'`, `'NO_DISPONIBLE'`, `'CANCELADO'`). `validarZona` manda a `plan_b_manual` toda posición que no traiga `lat` numérico, incluido `null`: un texto no tiene `.lat`, la distancia daría `NaN` y `NaN > 100` es `false`, o sea "dentro de zona" sin GPS.
+
+### Motivos que regresan las reglas
+
+| Resultado | Regla | Qué significa |
+|---|---|---|
+| `motivo: 'NO_EN_PADRON'` | RN-01 | El folio no está en el padrón local |
+| `motivo: 'DOBLE_CHECKIN'` | RN-01 | Ya entró hoy a esa sala (o trae `yaIngreso: true` del padrón). Trae `horaPrevia` para la alerta roja (`null` si vino del padrón) |
+| `motivo: 'SALA_LLENA'` | RN-02 | `aforoActual >= cupoMaximo`. Trae `salaAlterna` (la primera con lugar) o `null` |
+| `motivo: 'SALA_NO_EXISTE'` | RN-02 | El `idSala` no está en `eventos.json` |
+| `requiere: true` | RN-03 | Alta en sitio o asistente sin `fotoCredencialBase64`: hay que tomar retrato |
+| `validacionZona: 'dentro_zona'` | RN-04 | A 100 m o menos de la puerta; trae `distanciaMetros` |
+| `validacionZona: 'fuera_zona_descarga'` | RN-04 | A más de 100 m (`ok: false`); trae `distanciaMetros` |
+| `validacionZona: 'plan_b_manual'` | RN-04 | Puerta interior o sin posición: se pide el número de andén |
+| `motivo: 'INCOMPLETA'` · `'DANADA'` · `'CANTIDAD_MENOR'` | RN-05 | Incidencia que exige foto de evidencia (`motivo: null` si no hay) |
+
+### Anti-duplicidad sin internet (RN-01)
+
+El ingreso se guarda en `outbox_accesos` **en cuanto se acepta**, antes de sincronizar. Por eso el teléfono puede detectar el segundo intento sin preguntarle a la API:
+
+1. `validarCheckIn(folioBoleto, idSala)` busca el folio en `padron_asistentes`. Si no está: `NO_EN_PADRON`.
+2. Lee sus ingresos con `DB.buscarPorIndice('outbox_accesos', 'folioBoleto', folio)`; cuentan los `pendiente` y los `sincronizado`.
+3. Se queda con los de **la misma sala**, **de hoy** (fecha local, no UTC, para que un ingreso de noche no cambie de día) y que **no** sean `duplicado_bloqueado`.
+4. Si hay alguno, o el padrón trae `yaIngreso: true`: guarda el intento como `DUP-...` con `duplicado_bloqueado` (bitácora, el sync lo ignora) y regresa `DOBLE_CHECKIN` con `horaPrevia`.
+5. Si no hay: la vista revisa el aforo y llama `registrarIngreso`, que guarda `CHK-...` como `pendiente`. El siguiente escaneo del mismo folio ya lo encuentra en el paso 2.
+
+### Aforo offline (RN-02)
+
+```
+aforo de la sala = sala.aforoActual (eventos.json)
+                 + ingresos de hoy en outbox_accesos con ese idSala (sin duplicado_bloqueado)
+
+aforo < cupoMaximo  ──▶ ok
+aforo >= cupoMaximo ──▶ SALA_LLENA + salaAlterna (la primera con lugar, o null)
+```
+
+`aforoPorSala()` hace la misma cuenta para todas las salas con `Promise.all`; el tablero la usa para sus barras.
+
+### Datos de prueba para la demo
+
+| Dato | Archivo | Qué demuestra |
+|---|---|---|
+| `BOL-0001` (con foto) | `asistentes.json` | Entra sin cámara; al escanearlo otra vez en la misma sala: `DOBLE_CHECKIN` con la hora |
+| `BOL-0002` (sin foto) | `asistentes.json` | `requiereFoto` → `requiere: true` (RN-03) |
+| `SALA-C` (cupo 2) | `eventos.json` | Dos folios distintos entran; el tercero: `SALA_LLENA` con `salaAlterna` `SALA-A` |
+| `MUE-01` (exterior) | `eventos.json` | Desde el salón: `dentro_zona` con `distanciaMetros` |
+| `MUE-02` (`esInteriorSinGPS: true`) | `eventos.json` | `plan_b_manual` sin pedir GPS |
+| `PRV-04` (4 pantallas pactadas) | `proveedores.json` | Recibir 3: `CANTIDAD_MENOR`, exige foto (RN-05) |
+
+Todo se puede probar con **Network → Offline** en DevTools: las reglas solo leen IndexedDB y `eventos.json` en caché.
+
 ## Cómo probarla localmente
 
 Los Service Workers necesitan `localhost` o HTTPS. Desde la raíz del repo:
