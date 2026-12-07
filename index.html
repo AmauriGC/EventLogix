@@ -72,6 +72,10 @@
     </form>
   </dialog>
 
+  <!-- Orden de carga: primero los helpers y al final app.js, que los usa.
+       Los demás (sync, camara, geo, reglas, vistas) se agregan aquí
+       cuando existan, en el orden de docs/plan-de-trabajo.md (#2). -->
+  <script src="./js/db-helper.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>
