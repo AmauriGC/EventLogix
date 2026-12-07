@@ -128,7 +128,7 @@ Todas regresan una Promesa y no tocan el DOM.
 | `DB.pendientes(store)` | arreglo | Solo `estatusSync === 'pendiente'`; ignora `sincronizado` y `duplicado_bloqueado`. Solo en los outbox |
 | `DB.marcarSincronizado(store, clave)` | registro actualizado | Pone `estatusSync: 'sincronizado'` y `fechaSync` (ISO 8601). Si ya lo estaba, no cambia la fecha. Rechaza si es `duplicado_bloqueado` |
 | `DB.actualizar(store, objeto)` | la clave | **Rechaza si el registro guardado ya está `sincronizado` (RN-07)**; también si no existe. Conserva el `estatusSync` guardado |
-| `DB.cargarPadron()` | `{ asistentes, proveedores }` | Lee `./data/*.json` y los guarda; todo o nada |
+| `DB.cargarPadron(rutaBase)` | `{ asistentes, proveedores }` | Lee los JSON de `rutaBase` (por defecto `./data/`) y los guarda; todo o nada |
 
 ### Decisiones de diseño
 
@@ -147,7 +147,7 @@ python3 -m http.server 8080
 # abrir http://localhost:8080/pruebas/db.html
 ```
 
-[`pruebas/db.html`](./pruebas/db.html) tiene un botón por función y una bitácora con lo que regresó cada una o el error con el que rechazó. `DB.cargarPadron` mostrará error mientras no existan los JSON de `data/`.
+[`pruebas/db.html`](./pruebas/db.html) tiene un botón por función y una bitácora con lo que regresó cada una o el error con el que rechazó. La página llama `DB.cargarPadron('../data/')` porque está en una subcarpeta; mostrará error mientras no existan los JSON. Comparte origen con la app, así que **"Borrar base de datos" borra la base real** (antes pide confirmación e indica cuántos registros pendientes se perderían).
 
 ![Página de prueba de DB: parámetros, un botón por función y la bitácora](./docs/img/db-prueba-botones.jpg)
 
