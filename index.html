@@ -7,6 +7,13 @@
   <title>EventLogix</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
+
+  <!-- iOS no lee los iconos ni el modo standalone del manifest: necesita estas etiquetas -->
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="EventLogix">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
@@ -15,6 +22,15 @@
     <h1 class="barra__titulo">EventLogix</h1>
     <span id="estado-red" class="estado-red estado-red--online">En línea</span>
   </header>
+
+  <!-- Safari no tiene beforeinstallprompt: en iPhone se explica cómo instalar a mano -->
+  <div id="guia-ios" class="guia-ios" hidden>
+    <p class="guia-ios__texto">
+      Para instalar EventLogix: toca <strong>Compartir</strong> y luego
+      <strong>Agregar a inicio</strong>.
+    </p>
+    <button id="guia-ios-cerrar" class="guia-ios__cerrar" aria-label="Cerrar">×</button>
+  </div>
 
   <nav class="menu" aria-label="Vistas">
     <button class="menu__boton menu__boton--activo" data-vista="acceso">Acceso</button>

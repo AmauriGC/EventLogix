@@ -29,6 +29,35 @@ self.App = (function () {
     indicador.classList.toggle('estado-red--offline', !enLinea);
   }
 
+  // iPadOS se presenta como Mac, por eso también se revisa la pantalla táctil.
+  function esIOS() {
+    var ua = navigator.userAgent;
+    return /iPhone|iPad|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  // navigator.standalone solo existe en Safari; display-mode cubre a los demás.
+  function estaInstalada() {
+    return navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches;
+  }
+
+  // Muestra la guía de instalación manual en iOS, salvo que ya esté
+  // instalada o que el usuario la haya cerrado antes.
+  function mostrarGuiaIOS() {
+    if (!esIOS() || estaInstalada() || localStorage.getItem('eventlogix-guia-ios') === 'cerrada') {
+      return;
+    }
+
+    var guia = document.getElementById('guia-ios');
+    guia.hidden = false;
+
+    document.getElementById('guia-ios-cerrar').addEventListener('click', function () {
+      guia.hidden = true;
+      localStorage.setItem('eventlogix-guia-ios', 'cerrada');
+    });
+  }
+
   function iniciar() {
     document.querySelector('.menu').addEventListener('click', function (evento) {
       var boton = evento.target.closest('.menu__boton');
@@ -40,6 +69,7 @@ self.App = (function () {
     window.addEventListener('online', actualizarEstadoRed);
     window.addEventListener('offline', actualizarEstadoRed);
     actualizarEstadoRed();
+    mostrarGuiaIOS();
   }
 
   document.addEventListener('DOMContentLoaded', iniciar);
