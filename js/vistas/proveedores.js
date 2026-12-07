@@ -27,6 +27,16 @@ self.VistaProveedores = (function () {
   var campoAnden = null;
   var etiquetaAnden = null;
 
+  // Evidencia (RN-05): la foto se exige solo si hay incidencia.
+  var requiereFoto = false;
+  var evidencia = null; // data URL JPEG 800 px
+  var seccionEvidencia = null;
+  var motivoEvidencia = null;
+  var video = null;
+  var fotoEvidencia = null;
+  var botonAbrirCamara = null;
+  var botonCapturar = null;
+
   // Deshabilita todos los botones mientras una promesa está en curso: evita
   // pedir el GPS o abrir la cámara dos veces por doble toque.
   function ponerOcupado(ocupado) {
@@ -246,9 +256,148 @@ self.VistaProveedores = (function () {
     olvidarZona();
   }
 
+  // ---------- RN-05: evidencia fotográfica ----------
+
+  function entregaActual() {
+    return {
+      condicionEntrega: selectCondicion.value,
+      cantidadRecibida: Number(campoCantidad.value)
+    };
+  }
+
+  // Apaga la cámara y deja los botones como al inicio. Se llama al capturar,
+  // al dejar de requerir foto, al firmar y al salir de la vista.
+  function apagarCamara() {
+    Camara.detener();
+    video.srcObject = null;
+    video.hidden = true;
+    botonCapturar.hidden = true;
+    botonAbrirCamara.hidden = false;
+  }
+
+  function olvidarEvidencia() {
+    evidencia = null;
+    fotoEvidencia.removeAttribute('src');
+    fotoEvidencia.hidden = true;
+    botonAbrirCamara.textContent = 'Abrir cámara trasera';
+  }
+
+  // Pregunta a Reglas si esta entrega exige foto y muestra u oculta la sección.
+  function revisarEvidencia() {
+    var proveedor = proveedorElegido();
+    if (!proveedor) {
+      return Promise.resolve();
+    }
+
+    var entrega = entregaActual();
+    return Reglas.requiereEvidencia(entrega, proveedor).then(function (resultado) {
+      requiereFoto = resultado.requiere;
+      seccionEvidencia.hidden = !requiereFoto;
+
+      if (!requiereFoto) {
+        apagarCamara();
+        olvidarEvidencia();
+        return;
+      }
+
+      var textos = {
+        INCOMPLETA: 'La entrega llegó incompleta',
+        DANADA: 'La entrega llegó dañada',
+        CANTIDAD_MENOR: 'Llegó menos de lo pactado (' + entrega.cantidadRecibida + ' de ' + proveedor.cantidadPactada + ')'
+      };
+      motivoEvidencia.textContent = textos[resultado.motivo] +
+        ': toma al menos 1 foto de evidencia antes de firmar.';
+    });
+  }
+
+  var MOTIVOS_CAMARA = {
+    CANCELADO: 'Sin foto de evidencia no se puede firmar esta recepción.',
+    OCUPADO: 'Ya hay otra solicitud de permiso abierta.',
+    DENEGADO: 'Permiso de cámara denegado. Actívalo en los ajustes del sitio.',
+    NO_DISPONIBLE: 'No se encontró una cámara disponible en este equipo.'
+  };
+
+  // Pre-permiso → cámara TRASERA ('environment'), la que apunta a la carga.
+  function abrirCamara() {
+    ponerOcupado(true);
+    App.prePermiso('Cámara',
+      'Tomamos una foto de evidencia de la entrega con la cámara trasera.')
+      .then(function () {
+        return Camara.iniciar(video, 'environment');
+      })
+      .then(function () {
+        video.hidden = false;
+        botonCapturar.hidden = false;
+        botonAbrirCamara.hidden = true;
+      })
+      .catch(function (motivo) {
+        App.avisar(MOTIVOS_CAMARA[motivo] || 'No se pudo abrir la cámara.', motivo === 'CANCELADO' ? 'info' : 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  // 800 px y JPEG 0.7 (RN-06); después se apaga la cámara.
+  function capturar() {
+    ponerOcupado(true);
+    Camara.capturar(video, Camara.ANCHO_LOGISTICA)
+      .then(function (foto) {
+        evidencia = foto;
+        fotoEvidencia.src = foto;
+        fotoEvidencia.hidden = false;
+        apagarCamara();
+        botonAbrirCamara.textContent = 'Repetir foto';
+        App.avisar('Foto de evidencia lista.', 'ok');
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo capturar la evidencia:', error);
+        App.avisar('No se pudo tomar la foto. Intenta de nuevo.', 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  function dibujarEvidencia() {
+    seccionEvidencia = crearSeccion('3 · Evidencia (RN-05)');
+    seccionEvidencia.hidden = true;
+
+    motivoEvidencia = document.createElement('p');
+    motivoEvidencia.className = 'proveedores__detalle';
+    seccionEvidencia.appendChild(motivoEvidencia);
+
+    // autoplay playsinline muted: sin playsinline, iPhone abre el video en
+    // pantalla completa.
+    video = document.createElement('video');
+    video.className = 'proveedores__video';
+    video.autoplay = true;
+    video.muted = true;
+    video.setAttribute('playsinline', '');
+    video.hidden = true;
+    seccionEvidencia.appendChild(video);
+
+    fotoEvidencia = document.createElement('img');
+    fotoEvidencia.className = 'proveedores__foto';
+    fotoEvidencia.alt = 'Foto de evidencia de la entrega';
+    fotoEvidencia.hidden = true;
+    seccionEvidencia.appendChild(fotoEvidencia);
+
+    botonAbrirCamara = crearBoton('Abrir cámara trasera', 'boton--secundario', abrirCamara);
+    botonCapturar = crearBoton('Tomar foto', 'boton--primario', capturar);
+    botonCapturar.hidden = true;
+    seccionEvidencia.appendChild(botonAbrirCamara);
+    seccionEvidencia.appendChild(botonCapturar);
+
+    selectCondicion.addEventListener('change', revisarEvidencia);
+    campoCantidad.addEventListener('input', revisarEvidencia);
+    selectProveedor.addEventListener('change', revisarEvidencia);
+  }
+
   function dibujar() {
     dibujarEntrega();
     dibujarZona();
+    dibujarEvidencia();
   }
 
   // Lee proveedores y puertas. Si el padrón aún no está en IndexedDB (nadie
@@ -275,6 +424,7 @@ self.VistaProveedores = (function () {
           return puerta.nombrePuerta + (puerta.esInteriorSinGPS ? ' (interior, sin GPS)' : '');
         });
         alCambiarProveedor();
+        return revisarEvidencia();
       })
       .catch(function (error) {
         console.error('[EventLogix] No se pudieron cargar proveedores o puertas:', error);
@@ -293,6 +443,16 @@ self.VistaProveedores = (function () {
     }
     iniciada = true;
     dibujar();
+
+    // Al cambiar a otra vista se apaga la cámara para que el foco no se
+    // quede encendido.
+    document.addEventListener('click', function (evento) {
+      var boton = evento.target.closest('.menu__boton');
+      if (boton && boton.dataset.vista !== 'proveedores') {
+        apagarCamara();
+      }
+    });
+
     cargarDatos();
   }
 
