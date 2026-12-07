@@ -33,22 +33,22 @@
     {
       "idPuerta": "PTA-01",
       "nombrePuerta": "Acceso principal",
-      "latitudRef": 18.850412,
-      "longitudRef": -99.200574,
+      "latitudRef": 18.849899,
+      "longitudRef": -99.201350,
       "esInteriorSinGPS": false
     },
     {
       "idPuerta": "MUE-01",
       "nombrePuerta": "Muelle de carga exterior",
-      "latitudRef": 18.851237,
-      "longitudRef": -99.199836,
+      "latitudRef": 18.849449,
+      "longitudRef": -99.201350,
       "esInteriorSinGPS": false
     },
     {
       "idPuerta": "MUE-02",
       "nombrePuerta": "Andén subterráneo",
-      "latitudRef": 18.850869,
-      "longitudRef": -99.201143,
+      "latitudRef": 18.849449,
+      "longitudRef": -99.200900,
       "esInteriorSinGPS": true
     }
   ]
