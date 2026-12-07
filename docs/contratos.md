@@ -141,6 +141,10 @@ GitHub Pages solo sirve archivos; no acepta POST.
 |---|---|
 | Lectura del padrón (GET) | `./data/*.json` del propio repo |
 | Escritura (POST) | MockAPI: `API_URL/accesos` y `API_URL/logistica` |
+
+**Qué viaja en el POST:** todos los campos del modelo (§9) de ese outbox, con `null` en los que no apliquen (si falta uno, MockAPI lo rellena con datos inventados), más `fotoSoloLocal`. `estatusSync` no viaja.
+
+**Fotos (D7):** MockAPI responde `413` si el cuerpo pasa de ~100 KB. Si el registro pesa más de `Sync.LIMITE_ENVIO` (90 KB) se manda con la foto en `null` y `fotoSoloLocal: true`; la foto sigue en IndexedDB.
 | Tablero global (GET, Network First) | `API_URL/accesos` y `API_URL/logistica` (D6) |
 
 ## 7. `app.js` → objeto global `App`
