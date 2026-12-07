@@ -86,6 +86,80 @@ Estas secciones las pide el entregable. Cada dueño completa la suya en su PR:
 - **Sincronización y hardware** · Cristian
 - **Reglas de negocio (RN-01 a RN-07)** · Viridiana
 
+## Estrategias de caché
+
+Módulo 1 · Francisco · código en [`sw.js`](./sw.js) (eventos `install`, `activate` y `fetch`) y registro en [`js/app.js`](./js/app.js).
+
+El Service Worker guarda la app en la **Cache API** para que abra y valide en puerta **sin internet**. Cada tipo de archivo usa la estrategia que conviene a qué tan seguido cambia.
+
+### Las cachés
+
+| Caché | Qué guarda | Estrategia | Cuándo se renueva |
+|---|---|---|---|
+| `eventlogix-shell-vN` | HTML, CSS, JS, `manifest.json` e iconos (`ARCHIVOS_SHELL`) | **Cache First** | Al subir `CACHE_VERSION` |
+| `eventlogix-datos` | `data/eventos.json`, `asistentes.json` y `proveedores.json` | **Cache First con TTL** | Cuando caduca cada archivo |
+| *(pendiente, #8)* | Respuestas del tablero (`GET` a la API) | **Network First**, máximo 30 entradas (FIFO) | En cada consulta con red |
+
+Las peticiones que no son `GET` o que van a otro dominio (los `POST` del sync a MockAPI) **no pasan por la caché**: van directo a la red.
+
+### App Shell: Cache First
+
+```
+petición ──▶ ¿está en caché? ── sí ──▶ responde al instante (sin red)
+                   │ no
+                   ▼
+                red ──▶ falla ──▶ si es una página: index.html guardado
+```
+
+- En `install` se precargan todos los archivos de `ARCHIVOS_SHELL` con `cache.addAll()`, que es **todo o nada**: si falta uno, la instalación falla y se queda el SW anterior en lugar de uno con la caché incompleta.
+- `self.skipWaiting()` y `self.clients.claim()` hacen que la versión nueva tome el control sin cerrar las pestañas.
+
+### Datos del evento: Cache First con TTL
+
+El padrón y el catálogo tienen que estar en el teléfono antes de abrir la puerta, pero no deben quedarse viejos para siempre. Por eso cada respuesta se guarda con el header **`x-sw-timestamp`** (la hora en que se guardó) y caduca según el archivo:
+
+| Archivo | TTL | Por qué |
+|---|---|---|
+| `eventos.json` | 24 h | Salas y puertas casi no cambian durante el evento |
+| `proveedores.json` | 24 h | Las entregas se pactan con anticipación |
+| `asistentes.json` | 12 h | El padrón cambia más (altas y bajas de último momento) |
+
+```
+¿hay copia y no ha caducado? ── sí ──▶ responde desde la caché
+          │ no
+          ▼
+        red ── OK ──▶ guarda con x-sw-timestamp nuevo y responde
+          │
+          ├── 404/500 ──▶ copia caducada si hay; si no, el error real
+          └── sin red ──▶ copia caducada si hay
+```
+
+**Sin red se usa la copia aunque haya caducado:** es mejor validar en puerta con el padrón de ayer que no poder validar. El TTL solo aplica a la carpeta `./data/` de la app (se calcula con `self.registration.scope`).
+
+### Versiones y limpieza (`activate`)
+
+- `CACHE_VERSION` (por ejemplo `'v6'`) forma el nombre `eventlogix-shell-v6`. **Se sube cada vez que cambia un archivo de `ARCHIVOS_SHELL`**: así el navegador detecta un `sw.js` distinto, instala la caché nueva y borra la vieja.
+- En `activate` se borran **solo** las cachés que empiezan con `eventlogix-` y no son la actual. El dominio `amaurigc.github.io` se comparte con otras PWAs y la Cache Storage es por dominio: borrar "todo lo que no sea la actual" también borraría las de ellas.
+- `eventlogix-datos` no lleva versión y `activate` no la borra: cada archivo caduca por su propio TTL.
+
+### Instalación
+
+- **Android/Chrome:** se captura `beforeinstallprompt` con `preventDefault()` y se muestra un botón propio **"Instalar"** que llama a `prompt()`. El listener se registra al cargar el script para no perder el evento.
+- **iPhone/Safari:** no existe `beforeinstallprompt`. Se muestra una guía "Compartir → Agregar a inicio" y las etiquetas `apple-touch-icon` y `apple-mobile-web-app-capable` hacen que abra sin la barra del navegador.
+- `manifest.json` usa `start_url: "./index.html"` y `scope: "./"`, con rutas relativas para funcionar dentro de la subcarpeta de GitHub Pages.
+
+### Cómo probarlo
+
+```bash
+python -m http.server 8080
+# abrir http://localhost:8080
+```
+
+1. DevTools → **Application → Service Workers**: activo, con alcance `http://localhost:8080/`.
+2. **Application → Cache Storage**: `eventlogix-shell-vN` con los archivos del shell y, después de cargar el padrón, `eventlogix-datos` con los JSON (cada uno con su `x-sw-timestamp`).
+3. **Network → Offline** y recargar: la app abre completa desde la caché.
+4. Al programar, activar **Update on reload** en Service Workers para ver los cambios sin subir la versión.
+
 ## Esquema de Object Stores
 
 Módulo 2 · Maximiliano · código en [`js/db-helper.js`](./js/db-helper.js) · contrato en [`docs/contratos.md`](./docs/contratos.md#3-db-helperjs--objeto-global-db).
