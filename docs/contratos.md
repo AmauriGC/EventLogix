@@ -120,9 +120,9 @@ Constante: `Geo.RADIO_DESCARGA_METROS = 100` (RN-04).
 | Función | Qué hace |
 |---|---|
 | `Sync.API_URL` | URL base de la API simulada (único lugar donde vive) |
-| `Sync.sincronizarOutbox()` | Envía los pendientes de **ambos** outbox. Cada registro se envía y se marca por separado; resuelve con `{ enviados, fallidos }` |
-| `Sync.encolar()` | Registra `sync` con etiqueta `'sync-outbox'`. Sin `SyncManager` (iPhone), escucha `online` y llama a `sincronizarOutbox()` desde la página |
-| `Sync.alTerminar(callback)` | Llama a `callback(datos)` cuando el SW avisa por `postMessage` |
+| `Sync.sincronizarOutbox()` | Envía los pendientes de **ambos** outbox. Cada registro se envía y se marca por separado; resuelve con `{ enviados, fallidos, porStore }`. Si ya hay una corriendo, regresa la misma Promesa |
+| `Sync.encolar()` | Registra `sync` con etiqueta `'sync-outbox'` (`Sync.ETIQUETA`). Sin `SyncManager` (iPhone), envía desde la página si hay red; además escucha `online` y, al abrir la app, envía lo que haya quedado pendiente. Regresa una Promesa que no rechaza |
+| `Sync.alTerminar(callback)` | Llama a `callback(mensaje)` cuando el SW avisa por `postMessage` (o la página, en iPhone). Un mensaje por outbox que tuvo pendientes |
 
 **Estrategia de reintento:** dentro del `Promise.all`, cada envío tiene su propio `.catch()`, así un registro que falla no tumba a los demás ni provoca reenvíos de los que ya llegaron. Si al final hubo fallidos, el evento `sync` rechaza para que el navegador reintente **solo esos**.
 
