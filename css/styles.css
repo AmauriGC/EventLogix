@@ -209,3 +209,136 @@ body {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ===== Encuesta de salida (js/vistas/encuesta.js) · CSS de Viridiana ===== */
+.encuesta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.encuesta__estrellas {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.encuesta__estrellas legend,
+.encuesta__etiqueta {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.encuesta__estrella {
+  background: none;
+  border: none;
+  color: #9aa5b1;
+  cursor: pointer;
+  font-size: 2.2rem;
+  line-height: 1;
+  padding: 4px;
+}
+
+.encuesta__estrella--activa {
+  color: #f5a524;
+}
+
+.encuesta__comentario {
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  font: inherit;
+  padding: 8px;
+  resize: vertical;
+  width: 100%;
+}
+
+.boton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ===== Tablero (js/vistas/tablero.js) · CSS de Viridiana ===== */
+.tablero {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin-bottom: 12px;
+}
+
+.tablero__tarjeta {
+  background: #fff;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.tablero__tarjeta--aforo {
+  grid-column: 1 / -1;
+}
+
+.tablero__titulo {
+  color: #52606d;
+  font-size: 0.95rem;
+  margin: 0 0 6px;
+}
+
+.tablero__valor {
+  color: #1e3a5f;
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.tablero__detalle {
+  color: #52606d;
+  margin: 4px 0 0;
+}
+
+.tablero__salas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tablero__sala {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.tablero__sala progress {
+  accent-color: #1e3a5f;
+  width: 100%;
+}
+
+.tablero__sala--llena {
+  color: #991b1b;
+  font-weight: 600;
+}
+
+.tablero__sala--llena progress {
+  accent-color: #991b1b;
+}
+
+/* Mensajes propios de las vistas (respaldo si no hay App.avisar) */
+.encuesta__mensaje,
+.tablero__mensaje {
+  border-radius: 8px;
+  font-weight: 600;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.encuesta__mensaje--ok,
+.tablero__mensaje--ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.encuesta__mensaje--error,
+.tablero__mensaje--error {
+  background: #fee2e2;
+  color: #991b1b;
+}
