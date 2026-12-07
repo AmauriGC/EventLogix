@@ -3,7 +3,9 @@
 // El registro se guarda en el outbox (sirve sin red) y el formulario se
 // reinicia solo para que la siguiente persona lo use en el mismo equipo.
 self.VistaEncuesta = (function () {
+  var STORE = 'outbox_logistica_encuestas';
   var MAX_COMENTARIO = 200;
+  var ESPERA_REINICIO_MS = 3000;
 
   // Estado de la vista: se guarda aquí para no leerlo del DOM cada vez.
   var estrellasElegidas = 0;
@@ -15,6 +17,33 @@ self.VistaEncuesta = (function () {
   var campoComentario = null;
   var botonEnviar = null;
   var mensaje = null;
+
+  // Folio PREFIJO-timestamp-aleatorio (docs/contratos.md §9) para que no
+  // choquen los folios de dos teléfonos distintos.
+  function generarFolio() {
+    if (self.Reglas && typeof self.Reglas.generarFolio === 'function') {
+      return self.Reglas.generarFolio('ENC');
+    }
+    var aleatorio = Math.floor(1000 + Math.random() * 9000); // siempre 4 dígitos
+    return 'ENC-' + Date.now() + '-' + aleatorio;
+  }
+
+  // Si App.avisar ya existe se usa el aviso común de la app; mientras no
+  // exista, se usa el <p role="status"> propio de esta vista.
+  function avisar(texto, tipo) {
+    if (self.App && typeof self.App.avisar === 'function') {
+      self.App.avisar(texto, tipo);
+      return;
+    }
+    mensaje.textContent = texto;
+    mensaje.className = 'encuesta__mensaje encuesta__mensaje--' + tipo;
+    mensaje.hidden = false;
+  }
+
+  function limpiarMensaje() {
+    mensaje.textContent = '';
+    mensaje.hidden = true;
+  }
 
   // Marca como elegidas las estrellas de la 1 a la n y habilita Enviar.
   function elegirEstrellas(n) {
@@ -29,8 +58,48 @@ self.VistaEncuesta = (function () {
     botonEnviar.disabled = (n === 0);
   }
 
+  // Deja la vista lista para la siguiente persona (modo kiosco).
+  function reiniciar() {
+    elegirEstrellas(0);
+    campoComentario.value = '';
+    limpiarMensaje();
+  }
+
   function enviar(evento) {
     evento.preventDefault(); // el formulario no debe recargar la página
+
+    if (estrellasElegidas === 0) {
+      return;
+    }
+
+    var registro = {
+      folioRegistro: generarFolio(),
+      tipoRegistro: 'encuesta_salida',
+      calificacionEstrellas: estrellasElegidas,
+      comentario: campoComentario.value.trim(),
+      timestamp: new Date().toISOString(),
+      estatusSync: 'pendiente'
+    };
+
+    // Se deshabilita mientras guarda para evitar dos registros por doble toque.
+    botonEnviar.disabled = true;
+
+    DB.guardar(STORE, registro)
+      .then(function () {
+        // Sync todavía puede no existir; si no está, el registro sigue
+        // pendiente en el outbox y se enviará cuando exista el módulo.
+        if (self.Sync && typeof self.Sync.encolar === 'function') {
+          self.Sync.encolar();
+        }
+        avisar('¡Gracias por tu opinión!', 'ok');
+        setTimeout(reiniciar, ESPERA_REINICIO_MS);
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo guardar la encuesta:', error);
+        // No se reinicia: así la persona puede volver a intentar sin perder lo que eligió.
+        avisar('No se pudo guardar la encuesta. Intenta de nuevo.', 'error');
+        botonEnviar.disabled = false;
+      });
   }
 
   // Construye el formulario con createElement (nada de innerHTML).
