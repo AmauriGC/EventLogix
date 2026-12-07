@@ -195,7 +195,11 @@
           });
           sincronizacionEnCurso = null;
           // Si el aviso falla, el envío igual ya se hizo: no se rechaza.
-          return avisar(total)
+          // Promise.resolve().then: si avisar truena de inmediato, también cae en el catch.
+          return Promise.resolve()
+            .then(function () {
+              return avisar(total);
+            })
             .catch(function (error) {
               console.warn('[EventLogix] No se pudo avisar a las pestañas:', error);
             })
@@ -218,8 +222,52 @@
      */
     alTerminar: function (callback) {
       oyentes.push(callback);
+    },
+
+    /**
+     * Se llama después de guardar algo en un outbox.
+     * - Con Background Sync (Chrome/Android): registra el sync 'sync-outbox'.
+     *   El navegador lo dispara en cuanto haya red, aunque la app se cierre.
+     * - Sin SyncManager (Safari/iPhone): si hay red, sincroniza desde la
+     *   página; si no, lo hará el evento 'online' (abajo).
+     * Regresa una Promesa que nunca rechaza: lo guardado sigue en el outbox.
+     */
+    encolar: function () {
+      if (hayBackgroundSync()) {
+        return global.navigator.serviceWorker.ready
+          .then(function (registro) {
+            return registro.sync.register(Sync.ETIQUETA);
+          })
+          .catch(function (error) {
+            // Por ejemplo, si el usuario bloqueó la sincronización en segundo plano.
+            console.warn('[EventLogix] No se pudo registrar el sync; se envía desde la página:', error);
+            return sincronizarSiHayRed();
+          });
+      }
+      return sincronizarSiHayRed();
     }
   };
+
+  function hayBackgroundSync() {
+    return esPagina && 'serviceWorker' in global.navigator && 'SyncManager' in global;
+  }
+
+  function sincronizarSiHayRed() {
+    if (!global.navigator.onLine) {
+      return Promise.resolve();
+    }
+    return Sync.sincronizarOutbox().catch(function (error) {
+      console.warn('[EventLogix] Falló la sincronización desde la página:', error);
+    });
+  }
+
+  // Respaldo SOLO para navegadores sin SyncManager (Safari/iPhone): al volver
+  // la red se envía desde la página. Funciona solo con la app abierta.
+  // Al abrir la app también se intenta, por si quedaron pendientes de antes.
+  if (esPagina && !hayBackgroundSync()) {
+    global.addEventListener('online', sincronizarSiHayRed);
+    global.addEventListener('load', sincronizarSiHayRed);
+  }
 
   global.Sync = Sync;
 })(self);
