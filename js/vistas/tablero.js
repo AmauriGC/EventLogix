@@ -33,6 +33,65 @@ self.VistaTablero = (function () {
     mensaje.hidden = true;
   }
 
+  // ---------- Cálculos (no tocan el DOM, solo cuentan) ----------
+
+  function contarPorEstatus(registros, estatus) {
+    return registros.filter(function (registro) {
+      return registro.estatusSync === estatus;
+    }).length;
+  }
+
+  // Los intentos de doble check-in se guardan en el mismo outbox (D2),
+  // por eso no cuentan como ingresos y se muestran aparte.
+  function resumirAccesos(accesos) {
+    var bloqueados = contarPorEstatus(accesos, 'duplicado_bloqueado');
+    return {
+      ingresos: accesos.length - bloqueados,
+      bloqueados: bloqueados
+    };
+  }
+
+  // Incidencia = la entrega llegó incompleta o dañada (RN-05).
+  function resumirRecepciones(logistica) {
+    var recepciones = logistica.filter(function (registro) {
+      return registro.tipoRegistro === 'recepcion_proveedor';
+    });
+    var incidencias = recepciones.filter(function (registro) {
+      return registro.condicionEntrega === 'incompleta' ||
+        registro.condicionEntrega === 'danada';
+    });
+    return { incidencias: incidencias.length, total: recepciones.length };
+  }
+
+  // Regresa el promedio como texto con 1 decimal, o '—' si nadie ha contestado.
+  function resumirEncuestas(logistica) {
+    var encuestas = logistica.filter(function (registro) {
+      return registro.tipoRegistro === 'encuesta_salida';
+    });
+    if (encuestas.length === 0) {
+      return { promedio: '—', respuestas: 0 };
+    }
+    var suma = 0;
+    encuestas.forEach(function (registro) {
+      suma += Number(registro.calificacionEstrellas);
+    });
+    return {
+      promedio: (suma / encuestas.length).toFixed(1),
+      respuestas: encuestas.length
+    };
+  }
+
+  // Se juntan los dos outbox porque ambos se sincronizan con la API.
+  function resumirSync(accesos, logistica) {
+    var todos = accesos.concat(logistica);
+    return {
+      pendientes: contarPorEstatus(todos, 'pendiente'),
+      sincronizados: contarPorEstatus(todos, 'sincronizado')
+    };
+  }
+
+  // ---------- Dibujo ----------
+
   // Crea una tarjeta con título, un número grande y una línea de detalle.
   // Regresa las referencias para cambiar los textos al actualizar.
   function crearTarjeta(contenedor, titulo) {
@@ -58,6 +117,27 @@ self.VistaTablero = (function () {
     return { valor: valor, detalle: detalle };
   }
 
+  function escribirTarjeta(tarjeta, valor, detalle) {
+    tarjeta.valor.textContent = valor;
+    tarjeta.detalle.textContent = detalle;
+  }
+
+  function mostrarResumen(accesos, logistica) {
+    var ingresos = resumirAccesos(accesos);
+    var recepciones = resumirRecepciones(logistica);
+    var encuestas = resumirEncuestas(logistica);
+    var sync = resumirSync(accesos, logistica);
+
+    escribirTarjeta(tarjetaIngresos, String(ingresos.ingresos),
+      'Doble check-in bloqueado: ' + ingresos.bloqueados);
+    escribirTarjeta(tarjetaIncidencias, recepciones.incidencias + ' / ' + recepciones.total,
+      'Entregas incompletas o dañadas');
+    escribirTarjeta(tarjetaSatisfaccion, encuestas.promedio,
+      encuestas.respuestas === 1 ? '1 respuesta' : encuestas.respuestas + ' respuestas');
+    escribirTarjeta(tarjetaSync, String(sync.pendientes),
+      'Pendientes · Sincronizados: ' + sync.sincronizados);
+  }
+
   // Lee los dos outbox al mismo tiempo y redibuja el tablero.
   function actualizar() {
     if (!iniciada) {
@@ -69,7 +149,8 @@ self.VistaTablero = (function () {
       DB.obtenerTodos(STORE_ACCESOS),
       DB.obtenerTodos(STORE_LOGISTICA)
     ])
-      .then(function () {
+      .then(function (resultados) {
+        mostrarResumen(resultados[0], resultados[1]);
         limpiarMensaje();
       })
       .catch(function (error) {
