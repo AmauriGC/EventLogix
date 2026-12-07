@@ -20,6 +20,21 @@ self.VistaProveedores = (function () {
   var campoCantidad = null;
   var selectCondicion = null;
 
+  // Zona de descarga (RN-04): null hasta validar la ubicación.
+  // { validacionZona, distanciaMetros, posicion }
+  var zona = null;
+  var resultadoZona = null;
+  var campoAnden = null;
+  var etiquetaAnden = null;
+
+  // Deshabilita todos los botones mientras una promesa está en curso: evita
+  // pedir el GPS o abrir la cámara dos veces por doble toque.
+  function ponerOcupado(ocupado) {
+    contenedor.querySelectorAll('button').forEach(function (boton) {
+      boton.disabled = ocupado;
+    });
+  }
+
   // Crea un <label> + campo con el mismo id para que tocar el texto enfoque el campo.
   function crearCampo(padre, id, texto, campo) {
     var etiqueta = document.createElement('label');
@@ -116,8 +131,124 @@ self.VistaProveedores = (function () {
     ], 'valor', function (opcion) { return opcion.texto; });
   }
 
+  // ---------- RN-04: zona de descarga ----------
+
+  // Al cambiar de muelle, la validación anterior ya no sirve.
+  function olvidarZona() {
+    zona = null;
+    resultadoZona.textContent = 'Sin validar.';
+    resultadoZona.className = 'proveedores__resultado';
+    campoAnden.value = '';
+    campoAnden.hidden = true;
+    etiquetaAnden.hidden = true;
+  }
+
+  function mostrarZona(resultado, posicion) {
+    zona = {
+      validacionZona: resultado.validacionZona,
+      distanciaMetros: resultado.distanciaMetros === undefined ? null : resultado.distanciaMetros,
+      posicion: posicion
+    };
+
+    var precision = posicion ? ' (precisión ±' + posicion.precisionMetros + ' m)' : '';
+    var esPlanB = resultado.validacionZona === 'plan_b_manual';
+
+    if (resultado.validacionZona === 'dentro_zona') {
+      resultadoZona.textContent = '✔ Dentro de zona: a ' + resultado.distanciaMetros + ' m del muelle' + precision + '.';
+      App.avisar('Ubicación validada: dentro de la zona de descarga.', 'ok');
+    } else if (resultado.validacionZona === 'fuera_zona_descarga') {
+      resultadoZona.textContent = '✘ Fuera de zona: a ' + resultado.distanciaMetros + ' m (más de ' +
+        Geo.RADIO_DESCARGA_METROS + ' m)' + precision + '. Se registrará como fuera_zona_descarga.';
+      App.avisar('Fuera de la zona de descarga: la recepción quedará marcada.', 'error');
+    } else {
+      resultadoZona.textContent = 'Plan B: escribe el número de andén o puerta física.';
+    }
+
+    resultadoZona.className = 'proveedores__resultado proveedores__resultado--' + resultado.validacionZona;
+    campoAnden.hidden = !esPlanB;
+    etiquetaAnden.hidden = !esPlanB;
+    if (esPlanB) {
+      campoAnden.focus();
+    }
+  }
+
+  // Textos de los rechazos de App.prePermiso y Geo.obtenerPosicion.
+  var MOTIVOS_GPS = {
+    CANCELADO: 'Sin ubicación: se usa el Plan B.',
+    OCUPADO: 'Ya hay otra solicitud de permiso abierta.',
+    DENEGADO: 'Permiso de ubicación denegado: se usa el Plan B.',
+    TIMEOUT: 'El GPS no respondió (muelle techado o subterráneo): se usa el Plan B.',
+    NO_DISPONIBLE: 'No hay GPS disponible: se usa el Plan B.'
+  };
+
+  // Puerta interior: directo al Plan B, sin pedir el GPS.
+  // Puerta exterior: pre-permiso → GPS → Reglas.validarZona. Cualquier
+  // rechazo (incluido "Ahora no") también termina en Plan B (RN-04).
+  function validarUbicacion() {
+    var puerta = puertaElegida();
+    if (!puerta) {
+      App.avisar('Elige un muelle o puerta.', 'info');
+      return;
+    }
+
+    if (puerta.esInteriorSinGPS) {
+      Reglas.validarZona(puerta, null).then(function (resultado) {
+        mostrarZona(resultado, null);
+      });
+      return;
+    }
+
+    ponerOcupado(true);
+    App.prePermiso('Ubicación',
+      'Usamos tu ubicación una sola vez para validar que la descarga sea a menos de ' +
+      Geo.RADIO_DESCARGA_METROS + ' m del muelle.')
+      .then(function () {
+        return Geo.obtenerPosicion(10000);
+      })
+      .then(function (posicion) {
+        return Reglas.validarZona(puerta, posicion).then(function (resultado) {
+          mostrarZona(resultado, posicion);
+        });
+      }, function (motivo) {
+        if (motivo === 'OCUPADO') {
+          App.avisar(MOTIVOS_GPS.OCUPADO, 'info');
+          return;
+        }
+        App.avisar(MOTIVOS_GPS[motivo] || 'No se obtuvo la ubicación: se usa el Plan B.', 'info');
+        return Reglas.validarZona(puerta, motivo).then(function (resultado) {
+          mostrarZona(resultado, null);
+        });
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] Falló la validación de zona:', error);
+        App.avisar('No se pudo validar la zona. Intenta de nuevo.', 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  function dibujarZona() {
+    var seccion = crearSeccion('2 · Zona de descarga (RN-04)');
+
+    seccion.appendChild(crearBoton('Validar ubicación', 'boton--primario', validarUbicacion));
+
+    resultadoZona = document.createElement('p');
+    seccion.appendChild(resultadoZona);
+
+    campoAnden = document.createElement('input');
+    campoAnden.type = 'text';
+    campoAnden.placeholder = 'Ej. Andén 3';
+    crearCampo(seccion, 'prov-anden', 'Número de andén (Plan B)', campoAnden);
+    etiquetaAnden = campoAnden.previousSibling;
+
+    selectPuerta.addEventListener('change', olvidarZona);
+    olvidarZona();
+  }
+
   function dibujar() {
     dibujarEntrega();
+    dibujarZona();
   }
 
   // Lee proveedores y puertas. Si el padrón aún no está en IndexedDB (nadie
