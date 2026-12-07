@@ -59,9 +59,83 @@
     return cuerpo;
   }
 
+  // Envía UN registro y, solo si la API confirmó, lo marca como sincronizado.
+  // fetch no rechaza con un 4xx/5xx; por eso se revisa respuesta.ok a mano.
+  function enviarRegistro(destino, registro) {
+    return global.fetch(API_URL + '/' + destino.recurso, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: armarEnvio(destino, registro)
+    })
+      .then(function (respuesta) {
+        if (!respuesta.ok) {
+          throw new Error('HTTP ' + respuesta.status);
+        }
+        return global.DB.marcarSincronizado(destino.store, registro[destino.clave]);
+      });
+  }
+
+  // Manda los pendientes de un outbox. Cada envío lleva su PROPIO .catch():
+  // así un registro que falla no tumba el Promise.all ni a los demás, y los
+  // que ya llegaron quedan marcados y no se vuelven a mandar.
+  function sincronizarStore(destino) {
+    return global.DB.pendientes(destino.store).then(function (registros) {
+      var envios = registros.map(function (registro) {
+        return enviarRegistro(destino, registro)
+          .then(function () {
+            return true;
+          })
+          .catch(function (error) {
+            console.warn('[EventLogix] No se envió ' + registro[destino.clave] + ':', error.message || error);
+            return false;
+          });
+      });
+
+      return Promise.all(envios).then(function (resultados) {
+        var enviados = resultados.filter(function (ok) { return ok; }).length;
+        return {
+          store: destino.store,
+          enviados: enviados,
+          fallidos: resultados.length - enviados
+        };
+      });
+    });
+  }
+
+  // Si ya hay una sincronización corriendo en este contexto se reusa su
+  // Promesa, para no mandar dos veces el mismo pendiente.
+  var sincronizacionEnCurso = null;
+
   var Sync = {
     API_URL: API_URL,
-    LIMITE_ENVIO: LIMITE_ENVIO
+    LIMITE_ENVIO: LIMITE_ENVIO,
+
+    /**
+     * Envía los pendientes de AMBOS outbox, cada registro por separado.
+     * Resuelve con { enviados, fallidos, porStore: [{ store, enviados, fallidos }] }.
+     * Rechaza solo si no se pudo ni leer IndexedDB.
+     */
+    sincronizarOutbox: function () {
+      if (sincronizacionEnCurso) {
+        return sincronizacionEnCurso;
+      }
+
+      sincronizacionEnCurso = Promise.all(DESTINOS.map(sincronizarStore))
+        .then(function (porStore) {
+          var total = { enviados: 0, fallidos: 0, porStore: porStore };
+          porStore.forEach(function (parcial) {
+            total.enviados += parcial.enviados;
+            total.fallidos += parcial.fallidos;
+          });
+          sincronizacionEnCurso = null;
+          return total;
+        }, function (error) {
+          sincronizacionEnCurso = null;
+          throw error;
+        });
+
+      return sincronizacionEnCurso;
+    }
   };
 
   global.Sync = Sync;
