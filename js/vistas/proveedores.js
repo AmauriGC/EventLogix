@@ -394,10 +394,94 @@ self.VistaProveedores = (function () {
     selectProveedor.addEventListener('change', revisarEvidencia);
   }
 
+  // ---------- Firmar: guardar en el outbox ----------
+
+  // Deja la vista lista para la siguiente recepción.
+  function reiniciar() {
+    apagarCamara();
+    olvidarEvidencia();
+    olvidarZona();
+    selectCondicion.value = 'completa';
+    alCambiarProveedor();
+    return revisarEvidencia();
+  }
+
+  // Revisa que no falte nada antes de firmar; regresa el texto del
+  // problema o null si todo está bien.
+  function faltaAlgo() {
+    var cantidad = campoCantidad.value.trim();
+    if (!proveedorElegido()) {
+      return 'Elige el proveedor.';
+    }
+    if (cantidad === '' || Number(cantidad) < 0 || isNaN(Number(cantidad))) {
+      return 'Escribe la cantidad recibida.';
+    }
+    if (!zona) {
+      return 'Valida la ubicación (paso 2) antes de firmar.';
+    }
+    if (zona.validacionZona === 'plan_b_manual' && campoAnden.value.trim() === '') {
+      return 'Plan B: escribe el número de andén.';
+    }
+    if (requiereFoto && !evidencia) {
+      return 'Falta la foto de evidencia (paso 3).';
+    }
+    return null;
+  }
+
+  // Guarda la recepción en el outbox como 'pendiente' y pide el sync: con
+  // red se envía en segundos; sin red, cuando vuelva (Background Sync).
+  function firmar() {
+    var problema = faltaAlgo();
+    if (problema) {
+      App.avisar(problema, 'error');
+      return;
+    }
+
+    var proveedor = proveedorElegido();
+    var posicion = zona.posicion;
+    var registro = {
+      folioRegistro: Reglas.generarFolio('LOG'),
+      tipoRegistro: 'recepcion_proveedor',
+      idProveedor: proveedor.idProveedor,
+      cantidadRecibida: Number(campoCantidad.value),
+      condicionEntrega: selectCondicion.value,
+      coordenadasPuerta: posicion
+        ? { lat: posicion.lat, lng: posicion.lng, precisionMetros: posicion.precisionMetros }
+        : null,
+      validacionZona: zona.validacionZona,
+      andenManual: zona.validacionZona === 'plan_b_manual' ? campoAnden.value.trim() : null,
+      evidenciaFotoBase64: requiereFoto ? evidencia : null,
+      calificacionEstrellas: null,
+      timestamp: new Date().toISOString(),
+      estatusSync: 'pendiente'
+    };
+
+    ponerOcupado(true);
+    DB.guardar(STORE, registro)
+      .then(function () {
+        Sync.encolar();
+        App.avisar('Recepción de ' + proveedor.empresa + ' registrada (' + registro.folioRegistro + ').', 'ok');
+        return reiniciar();
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo guardar la recepción:', error);
+        App.avisar('No se pudo guardar la recepción. Intenta de nuevo.', 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  function dibujarFirma() {
+    var seccion = crearSeccion('4 · Firmar recepción');
+    seccion.appendChild(crearBoton('Firmar recepción', 'boton--primario', firmar));
+  }
+
   function dibujar() {
     dibujarEntrega();
     dibujarZona();
     dibujarEvidencia();
+    dibujarFirma();
   }
 
   // Lee proveedores y puertas. Si el padrón aún no está en IndexedDB (nadie
