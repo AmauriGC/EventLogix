@@ -4,9 +4,19 @@
 
 // Subir este número en cada cambio del App Shell: así el navegador detecta
 // un sw.js distinto, instala la caché nueva y activate borra la vieja.
-var CACHE_VERSION = 'v4';
+var CACHE_VERSION = 'v5';
 var PREFIJO = 'eventlogix-';
 var CACHE_SHELL = PREFIJO + 'shell-' + CACHE_VERSION;
+
+// Caché de ./data/*.json. No lleva versión: cada archivo caduca por su
+// cuenta según su TTL, así que no se borra al cambiar CACHE_VERSION.
+var CACHE_DATOS = PREFIJO + 'datos';
+var HORA = 60 * 60 * 1000;
+var TTL_DATOS = {
+  'eventos.json': 24 * HORA,
+  'proveedores.json': 24 * HORA,
+  'asistentes.json': 12 * HORA // el padrón cambia más (altas y bajas)
+};
 
 // Todo lo necesario para que la app abra sin red.
 // Al agregar un archivo nuevo al index.html, también va aquí.
@@ -46,7 +56,9 @@ self.addEventListener('activate', function (evento) {
         // Solo las nuestras: el dominio de GitHub Pages se comparte con otras
         // PWAs y sus cachés no se tocan (docs/despliegue.md).
         var viejas = nombres.filter(function (nombre) {
-          return nombre.indexOf(PREFIJO) === 0 && nombre !== CACHE_SHELL;
+          return nombre.indexOf(PREFIJO) === 0 &&
+            nombre !== CACHE_SHELL &&
+            nombre !== CACHE_DATOS;
         });
 
         return Promise.all(viejas.map(function (nombre) {
@@ -60,7 +72,58 @@ self.addEventListener('activate', function (evento) {
   );
 });
 
-// ===== fetch: App Shell con Cache First =====
+// ===== Datos (./data/*.json): Cache First con TTL =====
+
+// Copia la respuesta agregándole el header x-sw-timestamp con la hora en
+// que se guardó; así después se sabe qué tan vieja es.
+function guardarConFecha(cache, peticion, respuesta) {
+  return respuesta.blob().then(function (cuerpo) {
+    var headers = new Headers(respuesta.headers);
+    headers.set('x-sw-timestamp', String(Date.now()));
+
+    var copia = new Response(cuerpo, {
+      status: respuesta.status,
+      statusText: respuesta.statusText,
+      headers: headers
+    });
+
+    return cache.put(peticion, copia.clone()).then(function () {
+      return copia;
+    });
+  });
+}
+
+function caducada(respuesta, ttl) {
+  var guardada = Number(respuesta.headers.get('x-sw-timestamp'));
+  return !guardada || Date.now() - guardada > ttl;
+}
+
+function datosConTTL(peticion, ttl) {
+  return caches.open(CACHE_DATOS).then(function (cache) {
+    return cache.match(peticion).then(function (enCache) {
+      // Vigente: se responde desde la caché, sin red.
+      if (enCache && !caducada(enCache, ttl)) {
+        return enCache;
+      }
+
+      // No hay copia o ya caducó: se pide a la red y se guarda con fecha.
+      return fetch(peticion)
+        .then(function (respuesta) {
+          if (!respuesta.ok) {
+            throw new Error('HTTP ' + respuesta.status);
+          }
+          return guardarConFecha(cache, peticion, respuesta);
+        })
+        .catch(function () {
+          // Sin red: es mejor validar en puerta con el padrón caducado que
+          // no poder validar.
+          return enCache || Response.error();
+        });
+    });
+  });
+}
+
+// ===== fetch =====
 self.addEventListener('fetch', function (evento) {
   var peticion = evento.request;
 
@@ -70,6 +133,15 @@ self.addEventListener('fetch', function (evento) {
     return;
   }
 
+  // ./data/*.json con TTL según el archivo.
+  var ruta = new URL(peticion.url).pathname;
+  var archivo = ruta.split('/').pop();
+  if (ruta.indexOf('/data/') !== -1 && TTL_DATOS[archivo]) {
+    evento.respondWith(datosConTTL(peticion, TTL_DATOS[archivo]));
+    return;
+  }
+
+  // Todo lo demás: App Shell con Cache First.
   evento.respondWith(
     caches.match(peticion).then(function (enCache) {
       // Cache First: si está guardado se responde al instante, sin red.

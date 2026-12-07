@@ -173,7 +173,28 @@
 
   // ---------- acciones ----------
 
+  // pruebas/ comparte origen con la app: esta es la base REAL. Antes de
+  // borrarla se avisa cuántos registros del outbox se perderían.
+  function confirmarBorrado() {
+    return Promise.all([
+      DB.pendientes('outbox_accesos'),
+      DB.pendientes('outbox_logistica_encuestas')
+    ]).then(function (listas) {
+      var total = listas[0].length + listas[1].length;
+      return window.confirm(
+        'Esto borra la base real de la app (' + DB.NOMBRE_BD + ') en este navegador.\n' +
+        'Registros pendientes de sincronizar que se perderían: ' + total + '.\n\n¿Borrar?'
+      );
+    });
+  }
+
   function borrarBD() {
+    return confirmarBorrado().then(function (confirmado) {
+      return confirmado ? eliminarBD() : 'Cancelado: no se borró nada.';
+    });
+  }
+
+  function eliminarBD() {
     return new Promise(function (resolve, reject) {
       var peticion = indexedDB.deleteDatabase(DB.NOMBRE_BD);
       peticion.onsuccess = function () {
@@ -330,8 +351,8 @@
     },
 
     cargarPadron: function () {
-      return correr('DB.cargarPadron()', function () {
-        return DB.cargarPadron();
+      return correr("DB.cargarPadron('../data/')", function () {
+        return DB.cargarPadron('../data/');
       });
     },
 
@@ -382,7 +403,10 @@
 
     borrarBD: function () {
       return correr('Borrar base de datos', borrarBD)
-        .then(function () {
+        .then(function (r) {
+          if (!r.ok || String(r.valor).indexOf('Cancelado') === 0) {
+            return;
+          }
           campoClave.value = '';
           estado.textContent = 'Base eliminada. Pulsa cualquier botón para volver a crearla.';
         });
