@@ -94,7 +94,7 @@
 
 | Función | Regresa | Notas |
 |---|---|---|
-| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores) |
+| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores). Rechaza con `'DENEGADO'` o `'NO_DISPONIBLE'` (mismos códigos que `Geo`) |
 | `Camara.cambiar(videoEl, modo)` | `Promise<MediaStream>` | **Primero** hace `track.stop()` de todos los tracks |
 | `Camara.detener()` | — | Apaga todos los tracks; llamarlo al salir de la vista |
 | `Camara.capturar(videoEl, anchoMax)` | `Promise<string>` | Base64 JPEG calidad 0.7 desde un `<canvas>` oculto (RN-06) |
