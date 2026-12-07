@@ -89,17 +89,32 @@ self.App = (function () {
   // beforeinstallprompt cuando la app cumple los requisitos (manifest + SW);
   // se guarda el evento para mostrar su aviso hasta que la persona toque
   // nuestro botón. Safari no lanza este evento: ahí está la guía de iOS.
-  function prepararInstalacion() {
+  var eventoInstalar = null;
+
+  // Se escucha desde que carga el script y no hasta DOMContentLoaded:
+  // si el SW ya controla la página, Chrome puede lanzar el evento antes.
+  window.addEventListener('beforeinstallprompt', function (evento) {
+    evento.preventDefault(); // evita el aviso automático de Chrome
+    eventoInstalar = evento;
+    actualizarBotonInstalar();
+  });
+
+  window.addEventListener('appinstalled', function () {
+    eventoInstalar = null;
+    actualizarBotonInstalar();
+  });
+
+  // El botón solo se toca si el DOM ya existe; si el evento llegó antes,
+  // iniciar() vuelve a llamar a esta función.
+  function actualizarBotonInstalar() {
     var boton = document.getElementById('boton-instalar');
-    var eventoInstalar = null;
+    if (boton) {
+      boton.hidden = (eventoInstalar === null);
+    }
+  }
 
-    window.addEventListener('beforeinstallprompt', function (evento) {
-      evento.preventDefault(); // evita el aviso automático de Chrome
-      eventoInstalar = evento;
-      boton.hidden = false;
-    });
-
-    boton.addEventListener('click', function () {
+  function prepararInstalacion() {
+    document.getElementById('boton-instalar').addEventListener('click', function () {
       if (!eventoInstalar) {
         return;
       }
@@ -110,14 +125,11 @@ self.App = (function () {
         // El evento solo sirve una vez; si dijo que no, Chrome lo vuelve
         // a lanzar más adelante y el botón reaparece.
         eventoInstalar = null;
-        boton.hidden = true;
+        actualizarBotonInstalar();
       });
     });
 
-    window.addEventListener('appinstalled', function () {
-      eventoInstalar = null;
-      boton.hidden = true;
-    });
+    actualizarBotonInstalar();
   }
 
   function iniciar() {
