@@ -200,6 +200,8 @@ App.prePermiso('Cámara', 'Necesitamos tu foto para tu gafete digital.')
 
 `folioRegistro`, `tipoRegistro` (`recepcion_proveedor` · `encuesta_salida`), `idProveedor`, `cantidadRecibida`, `condicionEntrega` (`completa` · `incompleta` · `danada`), `coordenadasPuerta` (`{ lat, lng, precisionMetros }`), `evidenciaFotoBase64`, `calificacionEstrellas` (1–5), `estatusSync`
 
+Campos extra de `encuesta_salida`: `comentario` (opcional, máx. 200 caracteres) y `timestamp` (fecha ISO de la respuesta).
+
 Campos propuestos (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
 
 ### Folios
