@@ -58,10 +58,21 @@ self.VistaEncuesta = (function () {
     botonEnviar.disabled = (n === 0);
   }
 
+  // Bloquea o libera estrellas y comentario. Se bloquean durante la espera
+  // antes del reinicio: si la siguiente persona tocara una estrella ahí,
+  // se reactivaría Enviar y el reinicio le borraría lo que eligió.
+  function bloquearFormulario(bloquear) {
+    botonesEstrella.forEach(function (boton) {
+      boton.disabled = bloquear;
+    });
+    campoComentario.disabled = bloquear;
+  }
+
   // Deja la vista lista para la siguiente persona (modo kiosco).
   function reiniciar() {
     elegirEstrellas(0);
     campoComentario.value = '';
+    bloquearFormulario(false);
     limpiarMensaje();
   }
 
@@ -92,6 +103,7 @@ self.VistaEncuesta = (function () {
           self.Sync.encolar();
         }
         avisar('¡Gracias por tu opinión!', 'ok');
+        bloquearFormulario(true);
         setTimeout(reiniciar, ESPERA_REINICIO_MS);
       })
       .catch(function (error) {

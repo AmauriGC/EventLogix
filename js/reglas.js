@@ -208,9 +208,12 @@ self.Reglas = (function () {
   }
 
   // RN-04: dentro de 100 m de la puerta, fuera de zona, o Plan B manual
-  // cuando la puerta es techada o el GPS no respondió.
+  // cuando la puerta es techada o no hay posición. Geo rechaza con textos
+  // ('TIMEOUT', 'DENEGADO', 'NO_DISPONIBLE', 'CANCELADO'); un texto no tiene
+  // .lat, y sin este filtro la distancia daría NaN y NaN > 100 es false,
+  // o sea "dentro_zona" sin GPS.
   function validarZona(puerta, posicion) {
-    if (puerta.esInteriorSinGPS || !posicion || posicion === 'TIMEOUT') {
+    if (puerta.esInteriorSinGPS || !posicion || typeof posicion.lat !== 'number') {
       return Promise.resolve({ ok: true, validacionZona: 'plan_b_manual' });
     }
 

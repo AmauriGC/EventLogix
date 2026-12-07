@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba de GPS · EventLogix</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #0f172a;
+      background: #f8fafc;
+      line-height: 1.4;
+    }
+    header { background: #0f172a; color: #fff; padding: 14px 16px; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 4px 0 0; font-size: .85rem; color: #cbd5e1; }
+    main { max-width: 980px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    @media (min-width: 860px) { main { grid-template-columns: 1fr 1fr; align-items: start; } }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; }
+    h2 { margin: 0 0 8px; font-size: 1rem; }
+    .botones { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    button {
+      padding: 8px 12px; border: 1px solid #1d4ed8; border-radius: 8px;
+      background: #fff; color: #1d4ed8; font-weight: 600; cursor: pointer;
+    }
+    label { font-size: .85rem; color: #475569; }
+    input { width: 90px; padding: 4px 6px; }
+    .ayuda { font-size: .8rem; color: #475569; margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e2e8f0; }
+    #bitacora { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap; margin: 0; }
+    .ok { color: #15803d; }
+    .error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Prueba de GPS · geo-helper.js</h1>
+    <p>Módulo 3 · Geo.obtenerPosicion y Geo.distanciaMetros (RN-04)</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Ubicación</h2>
+      <p class="ayuda">El GPS solo se pide al tocar un botón: nunca al abrir la página. En la app eso pasa después de <code>App.prePermiso</code>.</p>
+      <label>Timeout (ms) <input id="timeout" type="number" value="10000" min="1"></label>
+      <div class="botones">
+        <button data-accion="posicion">Geo.obtenerPosicion</button>
+        <button data-accion="forzarTimeout">Forzar TIMEOUT (1 ms)</button>
+      </div>
+      <p class="ayuda">Para simular otra ubicación: DevTools → ⋮ → More tools → Sensors → Location.</p>
+
+      <h2>Distancia a las puertas de <code>data/eventos.json</code></h2>
+      <table>
+        <thead><tr><th>Puerta</th><th>Distancia</th><th>Resultado RN-04</th></tr></thead>
+        <tbody id="puertas"><tr><td colspan="3">Obtén la posición primero.</td></tr></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Bitácora</h2>
+      <pre id="bitacora"></pre>
+    </section>
+  </main>
+
+  <script src="../js/geo-helper.js"></script>
+  <script src="./geo.js"></script>
+</body>
+</html>
