@@ -69,8 +69,8 @@ Romper cualquiera de estas reprueba el proyecto:
 |---|---|---|
 | 1 · Arquitectura, caché e instalabilidad | Francisco | `index.html`, `manifest.json`, `sw.js` (caché), `js/app.js`, `css/`, `icons/` |
 | 2 · IndexedDB y Outbox | Maximiliano | `js/db-helper.js` |
-| 3 · Sync, cámara y GPS (y despliegue) | Cristian | `sw.js` (evento `sync`), `js/sync-helper.js`, `js/camera-helper.js`, `js/geo-helper.js`, archivos de despliegue |
-| 4 · Reglas de negocio y vistas | Viridiana | `js/reglas.js`, `js/vistas/*.js`, `data/*.json` |
+| 3 · Sync, cámara y GPS (y despliegue) | Cristian | `sw.js` (evento `sync`), `js/sync-helper.js`, `js/camera-helper.js`, `js/geo-helper.js`, `js/vistas/proveedores.js` (D1), archivos de despliegue |
+| 4 · Reglas de negocio y vistas | Viridiana | `js/reglas.js`, `js/vistas/*.js` (menos `proveedores.js`), `data/*.json` |
 
 Pregunta a la persona con la que trabajas **cuál es su módulo** y limita tus
 cambios a sus archivos. Si hace falta tocar el archivo de otro integrante,

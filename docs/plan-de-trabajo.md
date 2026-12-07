@@ -11,13 +11,13 @@
 |---|---|---|
 | **Francisco Cereth Alarcon** | 1 · Arquitectura base, Cache API e instalabilidad | `index.html`, `manifest.json`, `sw.js` (caché, install, activate, fetch), `js/app.js`, `css/`, `icons/` |
 | **Maximiliano Torres Ménez** | 2 · Persistencia IndexedDB y patrón Outbox | `js/db-helper.js` |
-| **Cristian Amauri Gonzaga Castañeda** | 3 · Background Sync, cámara y GPS | `sw.js` (solo el evento `sync`), `js/sync-helper.js`, `js/camera-helper.js`, `js/geo-helper.js` |
-| **Viridiana Portilla Palestina** | 4 · Reglas de negocio, anti-duplicidad y tablero | `js/reglas.js`, `js/vistas/*.js`, `data/*.json` |
+| **Cristian Amauri Gonzaga Castañeda** | 3 · Background Sync, cámara y GPS | `sw.js` (solo el evento `sync`), `js/sync-helper.js`, `js/camera-helper.js`, `js/geo-helper.js`, `js/vistas/proveedores.js` (D1) |
+| **Viridiana Portilla Palestina** | 4 · Reglas de negocio, anti-duplicidad y tablero | `js/reglas.js`, `js/vistas/*.js` (menos `proveedores.js`), `data/*.json` |
 
 **Regla de oro:** cada quien hace commits **desde su cuenta y en sus archivos**. Para tocar el archivo de otro, se avisa en el grupo y se hace en un PR que el dueño revise (GitHub lo pide automático con `CODEOWNERS`).
 
 > [!NOTE]
-> **Propuesta abierta (votar antes del primer commit de código):** pasar `js/vistas/proveedores.js` (RN-04 y RN-05) a Cristian. Es la vista que más usa cámara y GPS, y el Módulo 4 es el que más carga tiene. Ver sección 6.
+> **Decidido (D1):** `js/vistas/proveedores.js` pasa a Cristian. Es la vista que más usa cámara y GPS, y el Módulo 4 es el que más carga tiene. Las reglas RN-04 y RN-05 siguen en `js/reglas.js` (`Reglas.validarZona` y `Reglas.requiereEvidencia`, de Viridiana) y la vista solo las llama. Ver sección 6.
 
 ---
 
@@ -159,7 +159,7 @@ Se votan en el grupo y quien la resuelva actualiza este documento y [`contratos.
 
 | # | Tema | Propuesta | Afecta a |
 |---|---|---|---|
-| D1 | Reparto | `vistas/proveedores.js` pasa a Cristian para equilibrar carga | Cristian, Viridiana |
+| D1 | Reparto | ✅ **Decidido:** `vistas/proveedores.js` pasa a Cristian para equilibrar carga; las reglas RN-04 y RN-05 se quedan en `reglas.js` | Cristian, Viridiana |
 | D2 | Duplicados | Guardar intentos bloqueados en `outbox_accesos` con `duplicado_bloqueado`; el sync los ignora | Maximiliano, Viridiana |
 | D3 | Zona de descarga | Campos `validacionZona` y `andenManual` en `outbox_logistica_encuestas` | Maximiliano, Viridiana |
 | D4 | Aforo offline | `aforoActual` = aforo del JSON + ingresos de esa sala en `outbox_accesos` | Viridiana |
