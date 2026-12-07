@@ -102,6 +102,71 @@
     });
   }
 
+  // ¿Estamos en la página o dentro del Service Worker? El SW no tiene document.
+  var esPagina = typeof global.document !== 'undefined';
+
+  // Callbacks de Sync.alTerminar (solo en la página).
+  var oyentes = [];
+
+  // Arma los mensajes del contrato (§6), uno por outbox que tuvo pendientes.
+  function armarMensajes(resultado) {
+    return resultado.porStore
+      .filter(function (parcial) {
+        return parcial.enviados + parcial.fallidos > 0;
+      })
+      .map(function (parcial) {
+        if (parcial.fallidos === 0) {
+          return { tipo: 'SYNC_OK', store: parcial.store, cantidad: parcial.enviados };
+        }
+        return {
+          tipo: 'SYNC_PARCIAL',
+          store: parcial.store,
+          enviados: parcial.enviados,
+          fallidos: parcial.fallidos
+        };
+      });
+  }
+
+  function avisarOyentes(mensaje) {
+    oyentes.forEach(function (callback) {
+      callback(mensaje);
+    });
+  }
+
+  // Avisa que terminó el envío. En el SW: postMessage a cada pestaña abierta
+  // (la app puede estar cerrada y no hay a quién avisar; no pasa nada).
+  // En la página (respaldo de iPhone): directo a los callbacks.
+  function avisar(resultado) {
+    var mensajes = armarMensajes(resultado);
+    if (mensajes.length === 0) {
+      return Promise.resolve();
+    }
+
+    if (esPagina) {
+      mensajes.forEach(avisarOyentes);
+      return Promise.resolve();
+    }
+
+    return global.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(function (pestanas) {
+        pestanas.forEach(function (pestana) {
+          mensajes.forEach(function (mensaje) {
+            pestana.postMessage(mensaje);
+          });
+        });
+      });
+  }
+
+  // En la página se escuchan los mensajes del SW y se pasan a los callbacks.
+  if (esPagina && global.navigator.serviceWorker) {
+    global.navigator.serviceWorker.addEventListener('message', function (evento) {
+      var datos = evento.data;
+      if (datos && typeof datos.tipo === 'string' && datos.tipo.indexOf('SYNC_') === 0) {
+        avisarOyentes(datos);
+      }
+    });
+  }
+
   // Si ya hay una sincronización corriendo en este contexto se reusa su
   // Promesa, para no mandar dos veces el mismo pendiente.
   var sincronizacionEnCurso = null;
@@ -129,13 +194,30 @@
             total.fallidos += parcial.fallidos;
           });
           sincronizacionEnCurso = null;
-          return total;
+          // Si el aviso falla, el envío igual ya se hizo: no se rechaza.
+          return avisar(total)
+            .catch(function (error) {
+              console.warn('[EventLogix] No se pudo avisar a las pestañas:', error);
+            })
+            .then(function () {
+              return total;
+            });
         }, function (error) {
           sincronizacionEnCurso = null;
           throw error;
         });
 
       return sincronizacionEnCurso;
+    },
+
+    /**
+     * Registra `callback(mensaje)` para cuando termine una sincronización.
+     * `mensaje` es { tipo: 'SYNC_OK', store, cantidad } o
+     * { tipo: 'SYNC_PARCIAL', store, enviados, fallidos }. Llega por
+     * postMessage desde el SW o, en iPhone, desde la propia página.
+     */
+    alTerminar: function (callback) {
+      oyentes.push(callback);
     }
   };
 
