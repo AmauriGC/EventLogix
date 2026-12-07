@@ -33,10 +33,18 @@ self.App = (function () {
   // si la persona toca "Continuar" se pide el permiso real del navegador.
   // Si el navegador lo niega una vez, ya no vuelve a preguntar; por eso se
   // pregunta primero aquí.
-  // Resuelve con "Continuar"; rechaza con 'CANCELADO' con "Ahora no" o Esc.
+  // Resuelve con "Continuar"; rechaza con 'CANCELADO' con "Ahora no" o Esc,
+  // y con 'OCUPADO' si ya hay otra tarjeta abierta.
   function prePermiso(titulo, motivo) {
     return new Promise(function (resolve, reject) {
       var tarjeta = document.getElementById('pre-permiso');
+
+      // Una tarjeta a la vez: si no, showModal() falla y la primera
+      // promesa se quedaría con un listener de más.
+      if (tarjeta.open) {
+        reject('OCUPADO');
+        return;
+      }
 
       document.getElementById('pre-permiso-titulo').textContent = titulo;
       document.getElementById('pre-permiso-motivo').textContent = motivo;
