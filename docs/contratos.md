@@ -149,7 +149,7 @@ GitHub Pages solo sirve archivos; no acepta POST.
 
 | Función | Regresa |
 |---|---|
-| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar", **rechaza** con "Ahora no" |
+| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar"; **rechaza** con `'CANCELADO'` ("Ahora no" o Esc) o con `'OCUPADO'` (ya hay otra tarjeta abierta) |
 | `App.mostrarVista(nombre)` | Cambia de vista (`'acceso'`, `'proveedores'`, `'encuesta'`, `'tablero'`) |
 | `App.avisar(texto, tipo)` | Muestra un mensaje; `tipo`: `'ok'`, `'error'`, `'info'` |
 
