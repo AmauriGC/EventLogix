@@ -38,6 +38,28 @@ self.addEventListener('install', function (evento) {
   );
 });
 
+// ===== activate: limpieza de cachés viejas =====
+self.addEventListener('activate', function (evento) {
+  evento.waitUntil(
+    caches.keys()
+      .then(function (nombres) {
+        // Solo las nuestras: el dominio de GitHub Pages se comparte con otras
+        // PWAs y sus cachés no se tocan (docs/despliegue.md).
+        var viejas = nombres.filter(function (nombre) {
+          return nombre.indexOf(PREFIJO) === 0 && nombre !== CACHE_SHELL;
+        });
+
+        return Promise.all(viejas.map(function (nombre) {
+          return caches.delete(nombre);
+        }));
+      })
+      .then(function () {
+        // Toma el control de las pestañas abiertas sin tener que recargar.
+        return self.clients.claim();
+      })
+  );
+});
+
 // ===== fetch: App Shell con Cache First =====
 self.addEventListener('fetch', function (evento) {
   var peticion = evento.request;
