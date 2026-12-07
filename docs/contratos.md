@@ -66,7 +66,7 @@
 | `DB.pendientes(store)` | `Promise<Array>` | Solo `estatusSync === 'pendiente'` |
 | `DB.marcarSincronizado(store, clave)` | `Promise` | Cambia a `'sincronizado'` y guarda `fechaSync` |
 | `DB.actualizar(store, objeto)` | `Promise` | **Rechaza** si el registro ya está `'sincronizado'` (RN-07) |
-| `DB.cargarPadron()` | `Promise` | Lee `./data/asistentes.json` y `proveedores.json` y los guarda |
+| `DB.cargarPadron(rutaBase)` | `Promise` | Lee `asistentes.json` y `proveedores.json` y los guarda. `rutaBase` es opcional (por defecto `'./data/'`) |
 
 ### Object Stores
 
@@ -149,7 +149,7 @@ GitHub Pages solo sirve archivos; no acepta POST.
 
 | Función | Regresa |
 |---|---|
-| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar", **rechaza** con "Ahora no" |
+| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar"; **rechaza** con `'CANCELADO'` ("Ahora no" o Esc) o con `'OCUPADO'` (ya hay otra tarjeta abierta) |
 | `App.mostrarVista(nombre)` | Cambia de vista (`'acceso'`, `'proveedores'`, `'encuesta'`, `'tablero'`) |
 | `App.avisar(texto, tipo)` | Muestra un mensaje; `tipo`: `'ok'`, `'error'`, `'info'` |
 
