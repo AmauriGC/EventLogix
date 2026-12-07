@@ -120,10 +120,80 @@ self.Reglas = (function () {
     });
   }
 
+  // D4: aforo = aforoActual del JSON + ingresos de hoy en el outbox de esa sala.
+  // Así se calcula sin red, con lo que está guardado en el teléfono.
+  function contarAforo(sala) {
+    return DB.buscarPorIndice(STORE_ACCESOS, 'idSala', sala.idSala)
+      .then(function (registros) {
+        var ingresosHoy = registros.filter(function (registro) {
+          return esDeHoy(registro) && registro.estatusSync !== 'duplicado_bloqueado';
+        });
+        return sala.aforoActual + ingresosHoy.length;
+      });
+  }
+
+  // Busca la sala por su id dentro del evento; regresa null si no existe.
+  function buscarSala(evento, idSala) {
+    var encontrada = evento.salas.filter(function (sala) {
+      return sala.idSala === idSala;
+    });
+    return encontrada.length > 0 ? encontrada[0] : null;
+  }
+
+  // Para el tablero: aforo de todas las salas a la vez con Promise.all.
+  function aforoPorSala() {
+    return cargarEvento().then(function (evento) {
+      var cuentas = evento.salas.map(function (sala) {
+        return contarAforo(sala).then(function (aforoActual) {
+          return {
+            idSala: sala.idSala,
+            nombreSala: sala.nombreSala,
+            aforoActual: aforoActual,
+            cupoMaximo: sala.cupoMaximo
+          };
+        });
+      });
+      return Promise.all(cuentas);
+    });
+  }
+
+  // RN-02: si la sala está llena se bloquea y se sugiere otra con lugar.
+  function validarAforo(idSala) {
+    return cargarEvento().then(function (evento) {
+      var sala = buscarSala(evento, idSala);
+
+      if (!sala) {
+        return { ok: false, motivo: 'SALA_NO_EXISTE' };
+      }
+
+      return contarAforo(sala).then(function (aforoActual) {
+        if (aforoActual < sala.cupoMaximo) {
+          return { ok: true, aforoActual: aforoActual, cupoMaximo: sala.cupoMaximo };
+        }
+
+        return aforoPorSala().then(function (salas) {
+          var conLugar = salas.filter(function (otra) {
+            return otra.idSala !== idSala && otra.aforoActual < otra.cupoMaximo;
+          });
+
+          return {
+            ok: false,
+            motivo: 'SALA_LLENA',
+            aforoActual: aforoActual,
+            cupoMaximo: sala.cupoMaximo,
+            salaAlterna: conLugar.length > 0 ? conLugar[0] : null
+          };
+        });
+      });
+    });
+  }
+
   return {
     cargarEvento: cargarEvento,
     generarFolio: generarFolio,
     validarCheckIn: validarCheckIn,
-    registrarIngreso: registrarIngreso
+    registrarIngreso: registrarIngreso,
+    validarAforo: validarAforo,
+    aforoPorSala: aforoPorSala
   };
 })();
