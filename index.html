@@ -77,11 +77,11 @@
 
   <!-- Orden de carga (#2): helpers → reglas → vistas → app.js.
        sync-helper va antes de las vistas porque tablero.js usa Sync.alTerminar.
-       Pendiente (agregar aquí y en ARCHIVOS_SHELL de sw.js cuando exista):
-       ./js/sync-helper.js, después de geo-helper. -->
+       Cada archivo nuevo también va en ARCHIVOS_SHELL de sw.js. -->
   <script src="./js/db-helper.js"></script>
   <script src="./js/camera-helper.js"></script>
   <script src="./js/geo-helper.js"></script>
+  <script src="./js/sync-helper.js"></script>
   <script src="./js/reglas.js"></script>
   <script src="./js/vistas/encuesta.js"></script>
   <script src="./js/vistas/tablero.js"></script>

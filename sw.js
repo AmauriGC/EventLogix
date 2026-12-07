@@ -4,7 +4,7 @@
 
 // Subir este número en cada cambio del App Shell: así el navegador detecta
 // un sw.js distinto, instala la caché nueva y activate borra la vieja.
-var CACHE_VERSION = 'v8';
+var CACHE_VERSION = 'v9';
 var PREFIJO = 'eventlogix-';
 var CACHE_SHELL = PREFIJO + 'shell-' + CACHE_VERSION;
 
@@ -31,6 +31,7 @@ var ARCHIVOS_SHELL = [
   './js/db-helper.js',
   './js/camera-helper.js',
   './js/geo-helper.js',
+  './js/sync-helper.js',
   './js/reglas.js',
   './js/vistas/encuesta.js',
   './js/vistas/tablero.js',
@@ -168,6 +169,31 @@ self.addEventListener('fetch', function (evento) {
         }
         return Response.error();
       });
+    })
+  );
+});
+
+// ===== Módulo 3 (Cristian): evento sync (Background Sync) =====
+
+// importScripts solo se permite mientras el SW arranca, por eso va en el
+// nivel superior y no dentro del evento. Las rutas se resuelven contra sw.js.
+// Así el SW usa el MISMO código de envío que la página.
+importScripts('./js/db-helper.js', './js/sync-helper.js');
+
+// Chrome dispara 'sync' cuando vuelve la red, aunque la app esté cerrada.
+// waitUntil mantiene vivo el SW hasta que termine el envío. Si hubo
+// fallidos, la Promesa rechaza y el navegador vuelve a intentar más tarde;
+// como los que llegaron ya están 'sincronizado', solo se reintentan esos.
+self.addEventListener('sync', function (evento) {
+  if (evento.tag !== Sync.ETIQUETA) {
+    return;
+  }
+
+  evento.waitUntil(
+    Sync.sincronizarOutbox().then(function (resultado) {
+      if (resultado.fallidos > 0) {
+        throw new Error(resultado.fallidos + ' registros sin enviar; el navegador reintentará');
+      }
     })
   );
 });
