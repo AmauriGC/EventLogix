@@ -126,8 +126,8 @@ Todas regresan una Promesa y no tocan el DOM.
 | `DB.obtenerTodos(store)` | arreglo | Vacío si no hay nada |
 | `DB.buscarPorIndice(store, indice, valor)` | arreglo | Rechaza si `valor` es `undefined` o `null` (IndexedDB devolvería toda la tabla) |
 | `DB.pendientes(store)` | arreglo | Solo `estatusSync === 'pendiente'`; ignora `sincronizado` y `duplicado_bloqueado`. Solo en los outbox |
-| `DB.marcarSincronizado(store, clave)` | registro actualizado | Pone `estatusSync: 'sincronizado'` y `fechaSync` (ISO 8601). Si ya lo estaba, no cambia la fecha |
-| `DB.actualizar(store, objeto)` | la clave | **Rechaza si el registro guardado ya está `sincronizado` (RN-07)**; también si no existe |
+| `DB.marcarSincronizado(store, clave)` | registro actualizado | Pone `estatusSync: 'sincronizado'` y `fechaSync` (ISO 8601). Si ya lo estaba, no cambia la fecha. Rechaza si es `duplicado_bloqueado` |
+| `DB.actualizar(store, objeto)` | la clave | **Rechaza si el registro guardado ya está `sincronizado` (RN-07)**; también si no existe. Conserva el `estatusSync` guardado |
 | `DB.cargarPadron()` | `{ asistentes, proveedores }` | Lee `./data/*.json` y los guarda; todo o nada |
 
 ### Decisiones de diseño
