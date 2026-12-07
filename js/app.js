@@ -85,6 +85,41 @@ self.App = (function () {
     });
   }
 
+  // Botón propio de instalar (Android/Chrome). Chrome lanza
+  // beforeinstallprompt cuando la app cumple los requisitos (manifest + SW);
+  // se guarda el evento para mostrar su aviso hasta que la persona toque
+  // nuestro botón. Safari no lanza este evento: ahí está la guía de iOS.
+  function prepararInstalacion() {
+    var boton = document.getElementById('boton-instalar');
+    var eventoInstalar = null;
+
+    window.addEventListener('beforeinstallprompt', function (evento) {
+      evento.preventDefault(); // evita el aviso automático de Chrome
+      eventoInstalar = evento;
+      boton.hidden = false;
+    });
+
+    boton.addEventListener('click', function () {
+      if (!eventoInstalar) {
+        return;
+      }
+
+      eventoInstalar.prompt();
+      eventoInstalar.userChoice.then(function (eleccion) {
+        console.log('[EventLogix] Instalación:', eleccion.outcome);
+        // El evento solo sirve una vez; si dijo que no, Chrome lo vuelve
+        // a lanzar más adelante y el botón reaparece.
+        eventoInstalar = null;
+        boton.hidden = true;
+      });
+    });
+
+    window.addEventListener('appinstalled', function () {
+      eventoInstalar = null;
+      boton.hidden = true;
+    });
+  }
+
   function iniciar() {
     document.querySelector('.menu').addEventListener('click', function (evento) {
       var boton = evento.target.closest('.menu__boton');
@@ -98,6 +133,7 @@ self.App = (function () {
     actualizarEstadoRed();
     mostrarGuiaIOS();
     registrarServiceWorker();
+    prepararInstalacion();
   }
 
   // Ruta con ./ para que el alcance del SW sea solo la carpeta de la app.

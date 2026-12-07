@@ -20,7 +20,11 @@
   <!-- App Shell: encabezado y navegación fijos; solo cambia el contenido de <main> -->
   <header class="barra">
     <h1 class="barra__titulo">EventLogix</h1>
-    <span id="estado-red" class="estado-red estado-red--online">En línea</span>
+    <div class="barra__acciones">
+      <!-- Solo aparece cuando Chrome avisa que la app se puede instalar -->
+      <button id="boton-instalar" class="boton-instalar" hidden>Instalar</button>
+      <span id="estado-red" class="estado-red estado-red--online">En línea</span>
+    </div>
   </header>
 
   <!-- Safari no tiene beforeinstallprompt: en iPhone se explica cómo instalar a mano -->
