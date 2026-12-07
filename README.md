@@ -263,6 +263,41 @@ Módulo 4 · Viridiana · código en [`js/reglas.js`](./js/reglas.js) y [`js/vis
 | `validacionZona: 'plan_b_manual'` | RN-04 | Puerta interior o sin posición: se pide el número de andén |
 | `motivo: 'INCOMPLETA'` · `'DANADA'` · `'CANTIDAD_MENOR'` | RN-05 | Incidencia que exige foto de evidencia (`motivo: null` si no hay) |
 
+### Anti-duplicidad sin internet (RN-01)
+
+El ingreso se guarda en `outbox_accesos` **en cuanto se acepta**, antes de sincronizar. Por eso el teléfono puede detectar el segundo intento sin preguntarle a la API:
+
+1. `validarCheckIn(folioBoleto, idSala)` busca el folio en `padron_asistentes`. Si no está: `NO_EN_PADRON`.
+2. Lee sus ingresos con `DB.buscarPorIndice('outbox_accesos', 'folioBoleto', folio)`; cuentan los `pendiente` y los `sincronizado`.
+3. Se queda con los de **la misma sala**, **de hoy** (fecha local, no UTC, para que un ingreso de noche no cambie de día) y que **no** sean `duplicado_bloqueado`.
+4. Si hay alguno, o el padrón trae `yaIngreso: true`: guarda el intento como `DUP-...` con `duplicado_bloqueado` (bitácora, el sync lo ignora) y regresa `DOBLE_CHECKIN` con `horaPrevia`.
+5. Si no hay: la vista revisa el aforo y llama `registrarIngreso`, que guarda `CHK-...` como `pendiente`. El siguiente escaneo del mismo folio ya lo encuentra en el paso 2.
+
+### Aforo offline (RN-02)
+
+```
+aforo de la sala = sala.aforoActual (eventos.json)
+                 + ingresos de hoy en outbox_accesos con ese idSala (sin duplicado_bloqueado)
+
+aforo < cupoMaximo  ──▶ ok
+aforo >= cupoMaximo ──▶ SALA_LLENA + salaAlterna (la primera con lugar, o null)
+```
+
+`aforoPorSala()` hace la misma cuenta para todas las salas con `Promise.all`; el tablero la usa para sus barras.
+
+### Datos de prueba para la demo
+
+| Dato | Archivo | Qué demuestra |
+|---|---|---|
+| `BOL-0001` (con foto) | `asistentes.json` | Entra sin cámara; al escanearlo otra vez en la misma sala: `DOBLE_CHECKIN` con la hora |
+| `BOL-0002` (sin foto) | `asistentes.json` | `requiereFoto` → `requiere: true` (RN-03) |
+| `SALA-C` (cupo 2) | `eventos.json` | Dos folios distintos entran; el tercero: `SALA_LLENA` con `salaAlterna` `SALA-A` |
+| `MUE-01` (exterior) | `eventos.json` | Desde el salón: `dentro_zona` con `distanciaMetros` |
+| `MUE-02` (`esInteriorSinGPS: true`) | `eventos.json` | `plan_b_manual` sin pedir GPS |
+| `PRV-04` (4 pantallas pactadas) | `proveedores.json` | Recibir 3: `CANTIDAD_MENOR`, exige foto (RN-05) |
+
+Todo se puede probar con **Network → Offline** en DevTools: las reglas solo leen IndexedDB y `eventos.json` en caché.
+
 ## Cómo probarla localmente
 
 Los Service Workers necesitan `localhost` o HTTPS. Desde la raíz del repo:
