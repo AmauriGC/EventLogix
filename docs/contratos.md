@@ -181,6 +181,12 @@ Funciones de apoyo que usan las vistas:
 | `Reglas.cargarEvento()` | `Promise<EventosYSalas>`: lee `./data/eventos.json` una vez y lo guarda en memoria |
 | `Reglas.generarFolio(prefijo)` | `string` con formato `PREFIJO-timestamp-NNNN` (`CHK`, `DUP`, `LOG`, `ENC`) |
 
+Notas:
+
+- **Alta en sitio (RN-01 y RN-03):** la vista de Acceso primero guarda a la persona nueva en `padron_asistentes` (`DB.guardar`) y después llama a `validarCheckIn`. Así su folio también pasa por el bloqueo de doble check-in.
+- **`yaIngreso: true` en el padrón** (ingreso registrado antes, fuera de la app): se trata como ingreso previo en **todas** las salas y sin hora conocida (`horaPrevia: null`). Es a propósito: es el caso que describe el enunciado.
+- **RN-04:** `validarZona` manda a `plan_b_manual` cualquier `posicion` que no sea un objeto con `lat` numérico (`'TIMEOUT'`, `'DENEGADO'`, `'NO_DISPONIBLE'`, `'CANCELADO'` o `null`).
+
 ---
 
 ## 9. Modelo de datos
