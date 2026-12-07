@@ -237,6 +237,21 @@ self.Reglas = (function () {
     });
   }
 
+  // RN-05: entrega incompleta, dañada o con menos de lo pactado exige foto.
+  function requiereEvidencia(entrega, proveedor) {
+    var motivo = null;
+
+    if (entrega.condicionEntrega === 'incompleta') {
+      motivo = 'INCOMPLETA';
+    } else if (entrega.condicionEntrega === 'danada') {
+      motivo = 'DANADA';
+    } else if (Number(entrega.cantidadRecibida) < Number(proveedor.cantidadPactada)) {
+      motivo = 'CANTIDAD_MENOR';
+    }
+
+    return Promise.resolve({ ok: true, requiere: motivo !== null, motivo: motivo });
+  }
+
   return {
     cargarEvento: cargarEvento,
     generarFolio: generarFolio,
@@ -245,6 +260,7 @@ self.Reglas = (function () {
     validarAforo: validarAforo,
     aforoPorSala: aforoPorSala,
     requiereFoto: requiereFoto,
-    validarZona: validarZona
+    validarZona: validarZona,
+    requiereEvidencia: requiereEvidencia
   };
 })();
