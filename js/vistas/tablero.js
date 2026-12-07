@@ -224,14 +224,16 @@ self.VistaTablero = (function () {
     tarjetaAforo.className = 'tablero__tarjeta tablero__tarjeta--aforo';
     var tituloAforo = document.createElement('h3');
     tituloAforo.className = 'tablero__titulo';
-    tituloAforo.textContent = 'Aforo por sala';
+    // El aforo cuenta solo los ingresos de hoy (D5: el turno es el día).
+    tituloAforo.textContent = 'Aforo por sala (hoy)';
     listaAforo = document.createElement('ul');
     listaAforo.className = 'tablero__salas';
     tarjetaAforo.appendChild(tituloAforo);
     tarjetaAforo.appendChild(listaAforo);
     tablero.appendChild(tarjetaAforo);
 
-    tarjetaIngresos = crearTarjeta(tablero, 'Total de ingresos');
+    // A diferencia del aforo, aquí se cuentan todos los días guardados.
+    tarjetaIngresos = crearTarjeta(tablero, 'Total de ingresos (todos los días)');
     tarjetaIncidencias = crearTarjeta(tablero, 'Recepciones con incidencia');
     tarjetaSatisfaccion = crearTarjeta(tablero, 'Promedio de satisfacción');
     tarjetaSync = crearTarjeta(tablero, 'Pendientes de sincronizar');
