@@ -22,6 +22,15 @@ self.VistaAcceso = (function () {
   var campoCorreo = null;
   var selectTipo = null;
 
+  // Paso de foto (RN-03): cámara frontal para el gafete.
+  var panelFoto = null;
+  var video = null;
+  var botonTomar = null;
+  var botonCapturar = null;
+
+  // Ingreso que ya pasó RN-01 y RN-02 y solo espera la foto.
+  var pendiente = null;
+
   // Solo se muestra un paso a la vez (formulario, alta, foto o credencial).
   var pasos = [];
 
@@ -71,8 +80,22 @@ self.VistaAcceso = (function () {
     });
   }
 
+  // Apaga la cámara y regresa el paso de foto a su estado inicial.
+  // typeof: camera-helper.js puede no estar cargado todavía.
+  function apagarCamara() {
+    if (typeof Camara !== 'undefined') {
+      Camara.detener();
+    }
+    video.srcObject = null;
+    video.hidden = true;
+    botonCapturar.hidden = true;
+    botonTomar.hidden = false;
+  }
+
   // Deja la vista lista para el siguiente asistente.
   function reiniciar() {
+    apagarCamara();
+    pendiente = null;
     campoFolio.value = '';
     campoNombre.value = '';
     campoCorreo.value = '';
@@ -177,7 +200,9 @@ self.VistaAcceso = (function () {
             asistente: checkIn.asistente
           };
           if (foto.requiere) {
-            avisar('Este asistente necesita foto para su credencial.', 'info');
+            // No se registra nada todavía: sin foto no hay ingreso.
+            pendiente = datos;
+            mostrarPaso(panelFoto);
             return;
           }
           return registrar(datos, checkIn.asistente.fotoCredencialBase64);
@@ -292,6 +317,109 @@ self.VistaAcceso = (function () {
     contenedor.appendChild(panelAlta);
   }
 
+  // Mensajes de los rechazos de App.prePermiso y Camara.iniciar.
+  function avisarErrorCamara(error) {
+    if (error === 'CANCELADO') {
+      avisar('Sin foto no se puede emitir la credencial.', 'info');
+    } else if (error === 'OCUPADO') {
+      avisar('Ya hay otra solicitud de permiso abierta.', 'info');
+    } else if (error === 'DENEGADO') {
+      avisar('Permiso de cámara denegado. Actívalo en los ajustes del sitio para tomar la foto.', 'error');
+    } else if (error === 'NO_DISPONIBLE') {
+      avisar('No se encontró una cámara disponible en este equipo.', 'error');
+    } else {
+      console.error('[EventLogix] Error de cámara:', error);
+      avisar('No se pudo abrir la cámara. Intenta de nuevo.', 'error');
+    }
+  }
+
+  // Regla del profe: la cámara solo se pide DESPUÉS del pre-permiso, nunca
+  // al abrir la app. Si dice "Ahora no", el navegador ni siquiera pregunta.
+  function tomarFoto() {
+    ponerOcupado(true);
+    App.prePermiso('Cámara',
+      'Necesitamos tu foto para tu gafete digital. Solo se guarda en este dispositivo hasta sincronizar.')
+      .then(function () {
+        return Camara.iniciar(video, 'user'); // 'user' = cámara frontal
+      })
+      .then(function () {
+        video.hidden = false;
+        botonTomar.hidden = true;
+        botonCapturar.hidden = false;
+      })
+      .catch(avisarErrorCamara)
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  // Captura comprimida a 600 px, JPEG 0.7 (RN-06), apaga la cámara y
+  // registra el ingreso con esa foto.
+  function capturar() {
+    ponerOcupado(true);
+    Camara.capturar(video, Camara.ANCHO_RETRATO)
+      .then(function (foto) {
+        apagarCamara();
+        return registrar(pendiente, foto);
+      })
+      .catch(function (error) {
+        console.error('[EventLogix] No se pudo capturar o registrar:', error);
+        avisar('No se pudo guardar la foto. Intenta de nuevo.', 'error');
+      })
+      .then(function () {
+        ponerOcupado(false);
+      });
+  }
+
+  function dibujarFoto() {
+    panelFoto = document.createElement('div');
+    panelFoto.className = 'acceso__foto';
+    panelFoto.hidden = true;
+
+    var texto = document.createElement('p');
+    texto.textContent = 'Este asistente necesita foto para su credencial.';
+    panelFoto.appendChild(texto);
+
+    // autoplay playsinline muted: sin playsinline, Safari en iPhone abre el
+    // video en pantalla completa; muted permite que arranque solo.
+    // Se ponen como atributo y como propiedad porque algunos navegadores
+    // solo respetan uno de los dos al crear el video desde JS.
+    video = document.createElement('video');
+    video.className = 'acceso__video';
+    video.setAttribute('autoplay', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('muted', '');
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+    video.hidden = true;
+    panelFoto.appendChild(video);
+
+    botonTomar = document.createElement('button');
+    botonTomar.type = 'button';
+    botonTomar.className = 'boton boton--primario';
+    botonTomar.textContent = 'Tomar foto';
+    botonTomar.addEventListener('click', tomarFoto);
+
+    botonCapturar = document.createElement('button');
+    botonCapturar.type = 'button';
+    botonCapturar.className = 'boton boton--primario';
+    botonCapturar.textContent = 'Capturar';
+    botonCapturar.hidden = true;
+    botonCapturar.addEventListener('click', capturar);
+
+    var botonCancelar = document.createElement('button');
+    botonCancelar.type = 'button';
+    botonCancelar.className = 'boton boton--secundario';
+    botonCancelar.textContent = 'Cancelar';
+    botonCancelar.addEventListener('click', reiniciar);
+
+    panelFoto.appendChild(botonTomar);
+    panelFoto.appendChild(botonCapturar);
+    panelFoto.appendChild(botonCancelar);
+    contenedor.appendChild(panelFoto);
+  }
+
   // Construye el formulario con createElement (nada de innerHTML).
   function dibujar() {
     formulario = document.createElement('form');
@@ -320,9 +448,10 @@ self.VistaAcceso = (function () {
 
     contenedor.appendChild(formulario);
     dibujarAlta();
+    dibujarFoto();
     contenedor.appendChild(mensaje);
 
-    pasos = [formulario, panelAlta];
+    pasos = [formulario, panelAlta, panelFoto];
   }
 
   // Sin cargarPadron el store padron_asistentes está vacío y todo folio
@@ -361,6 +490,17 @@ self.VistaAcceso = (function () {
     }
     iniciada = true;
     dibujar();
+
+    // Al cambiar a otra vista se apaga la cámara para que el foco no se
+    // quede encendido. El ingreso pendiente se conserva: al volver solo
+    // hay que tocar "Tomar foto" otra vez.
+    document.addEventListener('click', function (evento) {
+      var boton = evento.target.closest('.menu__boton');
+      if (boton && boton.dataset.vista !== 'acceso') {
+        apagarCamara();
+      }
+    });
+
     cargarDatos();
   }
 
