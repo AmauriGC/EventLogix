@@ -188,10 +188,29 @@ self.Reglas = (function () {
     });
   }
 
-  // RN-03: alta en sitio (no hay asistente) o asistente sin foto en el padrón.
+  // RN-03: alta en sitio (no hay asistente) o asistente sin foto.
+  // Si ya se le tomó foto en un ingreso anterior, se reutiliza esa: no se
+  // guarda en el padrón porque cargarPadron() lo vuelve a llenar con el JSON
+  // (foto null) cada vez que se abre la app.
+  // Resuelve { ok, requiere, foto }: foto es la que se usa si no requiere.
   function requiereFoto(asistente) {
-    var requiere = !asistente || !asistente.fotoCredencialBase64;
-    return Promise.resolve({ ok: true, requiere: requiere });
+    if (!asistente) {
+      return Promise.resolve({ ok: true, requiere: true, foto: null });
+    }
+    if (asistente.fotoCredencialBase64) {
+      return Promise.resolve({ ok: true, requiere: false, foto: asistente.fotoCredencialBase64 });
+    }
+
+    return DB.buscarPorIndice(STORE_ACCESOS, 'folioBoleto', asistente.folioBoleto)
+      .then(function (registros) {
+        var conFoto = registros.filter(function (registro) {
+          return registro.fotoGafeteBase64;
+        });
+        if (conFoto.length > 0) {
+          return { ok: true, requiere: false, foto: conFoto[0].fotoGafeteBase64 };
+        }
+        return { ok: true, requiere: true, foto: null };
+      });
   }
 
   // TEMPORAL: respaldo por si geo-helper.js (Cristian) aún no existe.

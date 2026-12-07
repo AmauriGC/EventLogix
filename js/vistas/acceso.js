@@ -276,7 +276,8 @@ self.VistaAcceso = (function () {
             mostrarPaso(panelFoto);
             return;
           }
-          return registrar(datos, checkIn.asistente.fotoCredencialBase64);
+          // La del padrón o la de un ingreso anterior (ver Reglas.requiereFoto).
+          return registrar(datos, foto.foto);
         });
       });
     });
