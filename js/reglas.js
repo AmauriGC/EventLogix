@@ -188,12 +188,19 @@ self.Reglas = (function () {
     });
   }
 
+  // RN-03: alta en sitio (no hay asistente) o asistente sin foto en el padrón.
+  function requiereFoto(asistente) {
+    var requiere = !asistente || !asistente.fotoCredencialBase64;
+    return Promise.resolve({ ok: true, requiere: requiere });
+  }
+
   return {
     cargarEvento: cargarEvento,
     generarFolio: generarFolio,
     validarCheckIn: validarCheckIn,
     registrarIngreso: registrarIngreso,
     validarAforo: validarAforo,
-    aforoPorSala: aforoPorSala
+    aforoPorSala: aforoPorSala,
+    requiereFoto: requiereFoto
   };
 })();
