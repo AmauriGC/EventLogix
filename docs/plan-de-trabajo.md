@@ -47,7 +47,7 @@
 ### 3.1 Francisco · Arquitectura base, Cache API e instalabilidad
 
 - [ ] `index.html`: App Shell con navegación entre vistas (Acceso, Proveedores, Encuesta, Tablero), un contenedor por vista e indicador online/offline.
-- [ ] Orden de carga de scripts: `db-helper.js` → `sync-helper.js` → `camera-helper.js` → `geo-helper.js` → `reglas.js` → `vistas/*.js` → `app.js`.
+- [ ] Orden de carga de scripts: `db-helper.js` → `camera-helper.js` → `geo-helper.js` → `sync-helper.js` → `reglas.js` → `vistas/*.js` → `app.js` (`sync-helper` antes de las vistas porque `tablero.js` usa `Sync.alTerminar`).
 - [ ] `manifest.json`: `display: "standalone"`, `start_url: "./index.html"`, `scope: "./"`, iconos 192 y 512 **exactos**, `theme_color` y `background_color`.
 - [ ] iOS: `<link rel="apple-touch-icon">`, meta `apple-mobile-web-app-capable` y detección de iPhone con instrucciones "Compartir → Agregar a inicio".
 - [ ] Android: capturar `beforeinstallprompt` y mostrar un botón propio de "Instalar".
