@@ -230,7 +230,8 @@
      * `fechaSync` (ISO 8601). Lo llama el sync cuando la API confirma el envío.
      * Regresa Promise<objeto actualizado>. Es idempotente: si ya estaba
      * sincronizado conserva su `fechaSync` original y resuelve igual, para que
-     * un reintento del sync no falle. Rechaza si el registro no existe.
+     * un reintento del sync no falle. Rechaza si el registro no existe o si es un
+     * 'duplicado_bloqueado'.
      */
     marcarSincronizado: function (nombreStore, clave) {
       return ejecutar(nombreStore, 'readwrite', function (store, control) {
@@ -242,6 +243,14 @@
           if (!registro) {
             control.rechazarCon(
               new Error('No existe el registro ' + clave + ' en ' + nombreStore)
+            );
+            return;
+          }
+
+          // Un intento duplicado es bitácora local: nunca se envía (D2).
+          if (registro.estatusSync === 'duplicado_bloqueado') {
+            control.rechazarCon(
+              new Error('El registro ' + clave + ' es un duplicado bloqueado y no se puede sincronizar')
             );
             return;
           }
@@ -265,6 +274,7 @@
      *
      * La revisión se hace sobre lo que hay GUARDADO, no sobre el objeto que
      * llega: así no se puede saltar la regla mandando `estatusSync: 'pendiente'`.
+     * El `estatusSync` guardado se conserva: `actualizar` no lo puede cambiar.
      */
     actualizar: function (nombreStore, objeto) {
       return ejecutar(nombreStore, 'readwrite', function (store, control) {
@@ -286,6 +296,11 @@
               new Error('El registro ' + clave + ' ya está sincronizado y no se puede editar (RN-07)')
             );
             return;
+          }
+
+          // El estatus solo lo cambia marcarSincronizado: se conserva el guardado.
+          if (guardado.estatusSync !== undefined) {
+            objeto.estatusSync = guardado.estatusSync;
           }
 
           var escritura = store.put(objeto);
