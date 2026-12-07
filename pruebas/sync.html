@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba de sync · EventLogix</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #0f172a;
+      background: #f8fafc;
+      line-height: 1.4;
+    }
+    header { background: #0f172a; color: #fff; padding: 14px 16px; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 4px 0 0; font-size: .85rem; color: #cbd5e1; }
+    main { max-width: 980px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    @media (min-width: 860px) { main { grid-template-columns: 1fr 1fr; align-items: start; } }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; }
+    h2 { margin: 0 0 8px; font-size: 1rem; }
+    h3 { margin: 12px 0 6px; font-size: .9rem; color: #475569; }
+    .botones { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    button {
+      padding: 8px 12px; border: 1px solid #1d4ed8; border-radius: 8px;
+      background: #fff; color: #1d4ed8; font-weight: 600; cursor: pointer;
+    }
+    button.peligro { border-color: #b91c1c; color: #b91c1c; }
+    .ayuda { font-size: .8rem; color: #475569; margin: 4px 0; }
+    #estado { font-size: .9rem; }
+    #bitacora { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap; margin: 0; }
+    .ok { color: #15803d; }
+    .error { color: #b91c1c; }
+    .aviso { color: #7c3aed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Prueba de sync · sync-helper.js</h1>
+    <p>Módulo 3 · outbox → MockAPI, evento sync del SW, postMessage y respaldo online</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Estado</h2>
+      <p id="estado">Cargando…</p>
+
+      <h3>1 · Guardar en el outbox (folios TEST-…)</h3>
+      <div class="botones">
+        <button data-accion="accesoChico">Acceso con foto chica</button>
+        <button data-accion="accesoGrande">Acceso con foto &gt; 90 KB (D7)</button>
+        <button data-accion="encuesta">Encuesta</button>
+      </div>
+      <p class="ayuda">Usan la sala <code>SALA-TEST</code> y el boleto <code>TEST-BOL</code> para no mover el aforo ni el doble check-in reales.</p>
+
+      <h3>2 · Enviar</h3>
+      <div class="botones">
+        <button data-accion="pendientes">Ver pendientes</button>
+        <button data-accion="encolar">Sync.encolar()</button>
+        <button data-accion="sincronizar">Sync.sincronizarOutbox() desde la página</button>
+      </div>
+      <p class="ayuda">Prueba offline: DevTools → Network → Offline, guarda algo y llama a <code>encolar</code>. Para disparar el sync a mano: Application → Service Workers → campo Sync con <code>sync-outbox</code> → Sync.</p>
+
+      <h3>3 · API</h3>
+      <div class="botones">
+        <button data-accion="verApi">Ver registros TEST en la API</button>
+        <button class="peligro" data-accion="limpiarApi">Borrar registros TEST de la API</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Bitácora</h2>
+      <p class="ayuda">Los avisos de <code>Sync.alTerminar</code> salen en morado.</p>
+      <pre id="bitacora"></pre>
+    </section>
+  </main>
+
+  <script src="../js/db-helper.js"></script>
+  <script src="../js/sync-helper.js"></script>
+  <script src="./sync.js"></script>
+</body>
+</html>
