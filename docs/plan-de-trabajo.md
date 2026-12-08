@@ -160,11 +160,11 @@ Se votan en el grupo y quien la resuelva actualiza este documento y [`contratos.
 | # | Tema | Propuesta | Afecta a |
 |---|---|---|---|
 | D1 | Reparto | ✅ **Decidido:** `vistas/proveedores.js` pasa a Cristian para equilibrar carga; las reglas RN-04 y RN-05 se quedan en `reglas.js` | Cristian, Viridiana |
-| D2 | Duplicados | Guardar intentos bloqueados en `outbox_accesos` con `duplicado_bloqueado`; el sync los ignora | Maximiliano, Viridiana |
-| D3 | Zona de descarga | Campos `validacionZona` y `andenManual` en `outbox_logistica_encuestas` | Maximiliano, Viridiana |
-| D4 | Aforo offline | `aforoActual` = aforo del JSON + ingresos de esa sala en `outbox_accesos` | Viridiana |
-| D5 | "Turno actual" (RN-01) | Turno = día del evento (`fecha`); un folio entra una vez por sala por día | Viridiana |
-| D6 | Tablero | Network First contra `GET API_URL/accesos` y `/logistica`; offline muestra lo local | Francisco, Viridiana |
+| D2 | Duplicados | ✅ **Decidido:** los intentos bloqueados se guardan en `outbox_accesos` con `duplicado_bloqueado`; el sync los ignora | Maximiliano, Viridiana |
+| D3 | Zona de descarga | ✅ **Decidido:** campos `validacionZona` y `andenManual` en `outbox_logistica_encuestas` | Maximiliano, Viridiana |
+| D4 | Aforo offline | ✅ **Decidido:** `aforoActual` = aforo del JSON + ingresos de hoy de esa sala en `outbox_accesos` | Viridiana |
+| D5 | "Turno actual" (RN-01) | ✅ **Decidido:** turno = día local del teléfono (no `evento.fecha`, que es informativo); un folio entra una vez por sala por día | Viridiana |
+| D6 | Tablero | ✅ **Decidido:** Network First (FIFO 30) contra `GET API_URL/accesos` y `/logistica`; sin red muestra la última copia y lo local | Francisco, Viridiana |
 | D7 | Fotos en la API | ✅ **Decidido:** MockAPI responde 413 arriba de ~100 KB. Si el registro pesa más de 90 KB en JSON se envía sin la foto (`null`) y con `fotoSoloLocal: true`; la foto se queda en IndexedDB | Cristian |
 
 ---

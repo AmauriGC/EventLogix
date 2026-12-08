@@ -108,7 +108,7 @@ El Service Worker guarda la app en la **Cache API** para que abra y valide en pu
 |---|---|---|---|
 | `eventlogix-shell-vN` | HTML, CSS, JS, `manifest.json` e iconos (`ARCHIVOS_SHELL`) | **Cache First** | Al subir `CACHE_VERSION` |
 | `eventlogix-datos` | `data/eventos.json`, `asistentes.json` y `proveedores.json` | **Cache First con TTL** | Cuando caduca cada archivo |
-| *(pendiente, #8)* | Respuestas del tablero (`GET` a la API) | **Network First**, máximo 30 entradas (FIFO) | En cada consulta con red |
+| `eventlogix-tablero` | Respuestas del tablero global (`GET` a la API) | **Network First**, máximo 30 entradas (FIFO) | En cada consulta con red |
 
 Las peticiones que no son `GET` o que van a otro dominio (los `POST` del sync a MockAPI) **no pasan por la caché**: van directo a la red.
 
@@ -146,11 +146,26 @@ El padrón y el catálogo tienen que estar en el teléfono antes de abrir la pue
 
 **Sin red se usa la copia aunque haya caducado:** es mejor validar en puerta con el padrón de ayer que no poder validar. El TTL solo aplica a la carpeta `./data/` de la app (se calcula con `self.registration.scope`).
 
+### Tablero global: Network First con FIFO de 30
+
+Las métricas globales (lo que ya llegó a la API desde **todos** los teléfonos) cambian a cada rato, así que aquí conviene lo contrario que en el shell: **primero la red**, y la copia solo como respaldo (D6).
+
+```
+GET API_URL/accesos ──▶ red ── OK ──▶ guarda con x-sw-timestamp, recorta a 30 y responde
+                         │
+                         ├── 404/500 ──▶ copia si hay; si no, el error real
+                         └── sin red ──▶ copia marcada con x-sw-desde-cache (si no hay: error)
+```
+
+- **FIFO de 30:** `cache.keys()` regresa las peticiones en el orden en que se guardaron (un `put` sobre una que ya existe la manda al final). Después de cada `put` se borran las primeras hasta dejar 30. Así la caché del tablero nunca crece sin límite en la cuota del teléfono.
+- **El tablero sabe de dónde vino el dato:** si la respuesta trae `x-sw-desde-cache`, muestra "Sin red: datos de las HH:MM" con la hora de `x-sw-timestamp`. Sin red y sin copia, solo muestra los datos de este teléfono.
+- Solo entran los `GET` que empiezan con `Sync.API_URL`; los `POST` del sync van directo a la red.
+
 ### Versiones y limpieza (`activate`)
 
 - `CACHE_VERSION` (por ejemplo `'v6'`) forma el nombre `eventlogix-shell-v6`. **Se sube cada vez que cambia un archivo de `ARCHIVOS_SHELL`**: así el navegador detecta un `sw.js` distinto, instala la caché nueva y borra la vieja.
 - En `activate` se borran **solo** las cachés que empiezan con `eventlogix-` y no son la actual. El dominio `amaurigc.github.io` se comparte con otras PWAs y la Cache Storage es por dominio: borrar "todo lo que no sea la actual" también borraría las de ellas.
-- `eventlogix-datos` no lleva versión y `activate` no la borra: cada archivo caduca por su propio TTL.
+- `eventlogix-datos` y `eventlogix-tablero` no llevan versión y `activate` no las borra: los datos caducan por su TTL y el tablero se limita a 30 entradas.
 
 ### Instalación
 
@@ -185,7 +200,7 @@ Todo lo que la app captura sin red vive en **IndexedDB**, en la base `eventlogix
 | `outbox_accesos` | `folioCheckIn` | `folioBoleto`, `idSala`, `estatusSync` | Check-ins capturados en sitio (`RegistroAcceso`) |
 | `outbox_logistica_encuestas` | `folioRegistro` | `tipoRegistro`, `estatusSync` | Recepciones de proveedor y encuestas (`EntregaLogisticaYEvaluacion`) |
 
-Los dos primeros son **catálogo**: se cargan una vez y solo se leen. Los dos **outbox** son la cola de lo que falta por enviar a la API. Los índices llevan el nombre del campo que indexan y no son únicos. IndexedDB no obliga a declarar todos los campos, así que agregar un campo al modelo (por ejemplo `validacionZona`, propuesta D3) no cambia el esquema.
+Los dos primeros son **catálogo**: se cargan una vez y solo se leen. Los dos **outbox** son la cola de lo que falta por enviar a la API. Los índices llevan el nombre del campo que indexan y no son únicos. IndexedDB no obliga a declarar todos los campos, así que agregar un campo al modelo (por ejemplo `validacionZona`, D3) no cambia el esquema.
 
 ### Patrón Outbox y estados de `estatusSync`
 
@@ -195,7 +210,7 @@ Cada registro nuevo se guarda primero en su outbox como `pendiente`. Cuando vuel
              ┌─────────────┐  sync OK   ┌───────────────┐
  nuevo ────▶ │  pendiente  │ ─────────▶ │ sincronizado  │  🔒 ya no se edita (RN-07)
              └─────────────┘            └───────────────┘
- intento duplicado ──▶ duplicado_bloqueado   (bitácora local; el sync lo ignora · propuesta D2)
+ intento duplicado ──▶ duplicado_bloqueado   (bitácora local; el sync lo ignora · D2)
 ```
 
 ### Funciones de `DB`

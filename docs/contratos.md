@@ -221,7 +221,7 @@ Notas:
 
 Campos extra de `encuesta_salida`: `comentario` (opcional, máx. 200 caracteres) y `timestamp` (fecha ISO de la respuesta).
 
-Campos propuestos (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
+Campos de la zona de descarga (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
 
 ### Folios
 
