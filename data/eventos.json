@@ -1,0 +1,55 @@
+{
+  "idEvento": "EVT-2026-01",
+  "nombreEvento": "Congreso Morelos Tech Summit 2026",
+  "fecha": "2026-12-15",
+  "sede": "Centro de Convenciones Tlahuica, Emiliano Zapata, Morelos",
+  "salas": [
+    {
+      "idSala": "SALA-A",
+      "nombreSala": "Auditorio Principal",
+      "cupoMaximo": 200,
+      "aforoActual": 0
+    },
+    {
+      "idSala": "SALA-B",
+      "nombreSala": "Sala de Conferencias Xochicalco",
+      "cupoMaximo": 80,
+      "aforoActual": 0
+    },
+    {
+      "idSala": "SALA-C",
+      "nombreSala": "Taller de Hardware y Robótica",
+      "cupoMaximo": 2,
+      "aforoActual": 0
+    },
+    {
+      "idSala": "SALA-VIP",
+      "nombreSala": "Sala VIP Tepozteco",
+      "cupoMaximo": 50,
+      "aforoActual": 0
+    }
+  ],
+  "puertasAcceso": [
+    {
+      "idPuerta": "PTA-01",
+      "nombrePuerta": "Acceso principal",
+      "latitudRef": 18.849899,
+      "longitudRef": -99.201350,
+      "esInteriorSinGPS": false
+    },
+    {
+      "idPuerta": "MUE-01",
+      "nombrePuerta": "Muelle de carga exterior",
+      "latitudRef": 18.849449,
+      "longitudRef": -99.201350,
+      "esInteriorSinGPS": false
+    },
+    {
+      "idPuerta": "MUE-02",
+      "nombrePuerta": "Andén subterráneo",
+      "latitudRef": 18.849449,
+      "longitudRef": -99.200900,
+      "esInteriorSinGPS": true
+    }
+  ]
+}

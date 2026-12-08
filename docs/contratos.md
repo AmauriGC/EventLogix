@@ -43,7 +43,7 @@
 │   ├── reglas.js             Viridiana
 │   └── vistas/
 │       ├── acceso.js         Viridiana
-│       ├── proveedores.js    Viridiana (ver D1 en plan)
+│       ├── proveedores.js    Cristian (D1; usa Reglas.validarZona y Reglas.requiereEvidencia)
 │       ├── encuesta.js       Viridiana
 │       └── tablero.js        Viridiana
 ├── docs/
@@ -66,7 +66,7 @@
 | `DB.pendientes(store)` | `Promise<Array>` | Solo `estatusSync === 'pendiente'` |
 | `DB.marcarSincronizado(store, clave)` | `Promise` | Cambia a `'sincronizado'` y guarda `fechaSync` |
 | `DB.actualizar(store, objeto)` | `Promise` | **Rechaza** si el registro ya está `'sincronizado'` (RN-07) |
-| `DB.cargarPadron()` | `Promise` | Lee `./data/asistentes.json` y `proveedores.json` y los guarda |
+| `DB.cargarPadron(rutaBase)` | `Promise` | Lee `asistentes.json` y `proveedores.json` y los guarda. `rutaBase` es opcional (por defecto `'./data/'`) |
 
 ### Object Stores
 
@@ -94,7 +94,7 @@
 
 | Función | Regresa | Notas |
 |---|---|---|
-| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores) |
+| `Camara.iniciar(videoEl, modo)` | `Promise<MediaStream>` | `modo`: `'user'` (gafete) o `'environment'` (proveedores). Rechaza con `'DENEGADO'` o `'NO_DISPONIBLE'` (mismos códigos que `Geo`) |
 | `Camara.cambiar(videoEl, modo)` | `Promise<MediaStream>` | **Primero** hace `track.stop()` de todos los tracks |
 | `Camara.detener()` | — | Apaga todos los tracks; llamarlo al salir de la vista |
 | `Camara.capturar(videoEl, anchoMax)` | `Promise<string>` | Base64 JPEG calidad 0.7 desde un `<canvas>` oculto (RN-06) |
@@ -120,9 +120,9 @@ Constante: `Geo.RADIO_DESCARGA_METROS = 100` (RN-04).
 | Función | Qué hace |
 |---|---|
 | `Sync.API_URL` | URL base de la API simulada (único lugar donde vive) |
-| `Sync.sincronizarOutbox()` | Envía los pendientes de **ambos** outbox. Cada registro se envía y se marca por separado; resuelve con `{ enviados, fallidos }` |
-| `Sync.encolar()` | Registra `sync` con etiqueta `'sync-outbox'`. Sin `SyncManager` (iPhone), escucha `online` y llama a `sincronizarOutbox()` desde la página |
-| `Sync.alTerminar(callback)` | Llama a `callback(datos)` cuando el SW avisa por `postMessage` |
+| `Sync.sincronizarOutbox()` | Envía los pendientes de **ambos** outbox. Cada registro se envía y se marca por separado; resuelve con `{ enviados, fallidos, porStore }`. Si ya hay una corriendo, regresa la misma Promesa |
+| `Sync.encolar()` | Registra `sync` con etiqueta `'sync-outbox'` (`Sync.ETIQUETA`). Sin `SyncManager` (iPhone), envía desde la página si hay red y escucha `online`. También se llama sola al abrir la app, por si quedaron pendientes (Chrome deja de reintentar un sync que falló varias veces). Regresa una Promesa que no rechaza |
+| `Sync.alTerminar(callback)` | Llama a `callback(mensaje)` cuando el SW avisa por `postMessage` (o la página, en iPhone). Un mensaje por outbox que tuvo pendientes |
 
 **Estrategia de reintento:** dentro del `Promise.all`, cada envío tiene su propio `.catch()`, así un registro que falla no tumba a los demás ni provoca reenvíos de los que ya llegaron. Si al final hubo fallidos, el evento `sync` rechaza para que el navegador reintente **solo esos**.
 
@@ -141,6 +141,10 @@ GitHub Pages solo sirve archivos; no acepta POST.
 |---|---|
 | Lectura del padrón (GET) | `./data/*.json` del propio repo |
 | Escritura (POST) | MockAPI: `API_URL/accesos` y `API_URL/logistica` |
+
+**Qué viaja en el POST:** todos los campos del modelo (§9) de ese outbox, con `null` en los que no apliquen (si falta uno, MockAPI lo rellena con datos inventados), más `fotoSoloLocal`. `estatusSync` no viaja.
+
+**Fotos (D7):** MockAPI responde `413` si el cuerpo pasa de ~100 KB. Si el registro pesa más de `Sync.LIMITE_ENVIO` (90 KB) se manda con la foto en `null` y `fotoSoloLocal: true`; la foto sigue en IndexedDB.
 | Tablero global (GET, Network First) | `API_URL/accesos` y `API_URL/logistica` (D6) |
 
 ## 7. `app.js` → objeto global `App`
@@ -149,7 +153,7 @@ GitHub Pages solo sirve archivos; no acepta POST.
 
 | Función | Regresa |
 |---|---|
-| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar", **rechaza** con "Ahora no" |
+| `App.prePermiso(titulo, motivo)` | `Promise`: **resuelve** con "Continuar"; **rechaza** con `'CANCELADO'` ("Ahora no" o Esc) o con `'OCUPADO'` (ya hay otra tarjeta abierta) |
 | `App.mostrarVista(nombre)` | Cambia de vista (`'acceso'`, `'proveedores'`, `'encuesta'`, `'tablero'`) |
 | `App.avisar(texto, tipo)` | Muestra un mensaje; `tipo`: `'ok'`, `'error'`, `'info'` |
 
@@ -166,11 +170,26 @@ App.prePermiso('Cámara', 'Necesitamos tu foto para tu gafete digital.')
 
 | Función | Regla |
 |---|---|
-| `Reglas.validarCheckIn(folioBoleto, idSala)` | RN-01: si ya entró, `{ ok: false, horaPrevia }` |
-| `Reglas.validarAforo(idSala)` | RN-02: si está llena, `{ ok: false, salaAlterna }` |
-| `Reglas.requiereFoto(asistente)` | RN-03: alta en sitio o sin foto |
-| `Reglas.validarZona(puerta, posicion)` | RN-04: `dentro_zona`, `fuera_zona_descarga` o `plan_b_manual` |
-| `Reglas.requiereEvidencia(entrega, proveedor)` | RN-05: incompleta, dañada o cantidad menor |
+| `Reglas.validarCheckIn(folioBoleto, idSala)` | RN-01: si ya entró a esa sala hoy, `{ ok: false, motivo: 'DOBLE_CHECKIN', horaPrevia }` y guarda el intento como `duplicado_bloqueado` (D2, D5). Si el folio no está en el padrón, `{ ok: false, motivo: 'NO_EN_PADRON' }` |
+| `Reglas.validarAforo(idSala)` | RN-02: si está llena, `{ ok: false, motivo: 'SALA_LLENA', aforoActual, cupoMaximo, salaAlterna }`; si la sala no existe, `motivo: 'SALA_NO_EXISTE'` (D4) |
+| `Reglas.requiereFoto(asistente)` | RN-03: `{ ok: true, requiere, foto }`; `requiere` es `true` en alta en sitio o sin foto. Si ya se le tomó foto en un ingreso anterior, `requiere: false` y `foto` trae esa foto para reutilizarla |
+| `Reglas.validarZona(puerta, posicion)` | RN-04: `validacionZona` = `dentro_zona`, `fuera_zona_descarga` o `plan_b_manual`, con `distanciaMetros` |
+| `Reglas.requiereEvidencia(entrega, proveedor)` | RN-05: `{ ok: true, requiere, motivo }`; `motivo` = `INCOMPLETA`, `DANADA`, `CANTIDAD_MENOR` o `null` |
+
+Funciones de apoyo que usan las vistas:
+
+| Función | Regresa |
+|---|---|
+| `Reglas.registrarIngreso(folioBoleto, idSala, fotoGafeteBase64, metodoValidacion)` | `Promise<RegistroAcceso>`: guarda el ingreso válido en `outbox_accesos` como `pendiente` |
+| `Reglas.aforoPorSala()` | `Promise<Array<{ idSala, nombreSala, aforoActual, cupoMaximo }>>` para el tablero |
+| `Reglas.cargarEvento()` | `Promise<EventosYSalas>`: lee `./data/eventos.json` una vez y lo guarda en memoria |
+| `Reglas.generarFolio(prefijo)` | `string` con formato `PREFIJO-timestamp-NNNN` (`CHK`, `DUP`, `LOG`, `ENC`) |
+
+Notas:
+
+- **Alta en sitio (RN-01 y RN-03):** la vista de Acceso primero guarda a la persona nueva en `padron_asistentes` (`DB.guardar`) y después llama a `validarCheckIn`. Así su folio también pasa por el bloqueo de doble check-in.
+- **`yaIngreso: true` en el padrón** (ingreso registrado antes, fuera de la app): se trata como ingreso previo en **todas** las salas y sin hora conocida (`horaPrevia: null`). Es a propósito: es el caso que describe el enunciado.
+- **RN-04:** `validarZona` manda a `plan_b_manual` cualquier `posicion` que no sea un objeto con `lat` numérico (`'TIMEOUT'`, `'DENEGADO'`, `'NO_DISPONIBLE'`, `'CANCELADO'` o `null`).
 
 ---
 
@@ -200,7 +219,9 @@ App.prePermiso('Cámara', 'Necesitamos tu foto para tu gafete digital.')
 
 `folioRegistro`, `tipoRegistro` (`recepcion_proveedor` · `encuesta_salida`), `idProveedor`, `cantidadRecibida`, `condicionEntrega` (`completa` · `incompleta` · `danada`), `coordenadasPuerta` (`{ lat, lng, precisionMetros }`), `evidenciaFotoBase64`, `calificacionEstrellas` (1–5), `estatusSync`
 
-Campos propuestos (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
+Campos extra de `encuesta_salida`: `comentario` (opcional, máx. 200 caracteres) y `timestamp` (fecha ISO de la respuesta).
+
+Campos de la zona de descarga (D3): `validacionZona` (`dentro_zona` · `fuera_zona_descarga` · `plan_b_manual`), `andenManual`.
 
 ### Folios
 

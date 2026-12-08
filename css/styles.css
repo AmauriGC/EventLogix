@@ -1,0 +1,529 @@
+/* ===== Base ===== */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #f2f4f7;
+  color: #1f2933;
+}
+
+/* ===== Encabezado ===== */
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #1e3a5f;
+  color: #fff;
+}
+
+.barra__titulo {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+/* ===== Indicador de red ===== */
+.estado-red {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.estado-red--online {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.estado-red--offline {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ===== Botón de instalar ===== */
+.barra__acciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.boton-instalar {
+  padding: 4px 12px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== Guía de instalación en iOS ===== */
+.guia-ios {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #e0ecff;
+  color: #1e3a5f;
+  font-size: 0.9rem;
+}
+
+/* hidden debe ganarle al display: flex de arriba */
+.guia-ios[hidden] {
+  display: none;
+}
+
+.guia-ios__texto {
+  flex: 1;
+  margin: 0;
+}
+
+.guia-ios__cerrar {
+  border: none;
+  background: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #1e3a5f;
+  cursor: pointer;
+}
+
+/* ===== Navegación ===== */
+.menu {
+  display: flex;
+  background: #fff;
+  border-bottom: 1px solid #d9dee5;
+}
+
+.menu__boton {
+  flex: 1;
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-size: 0.9rem;
+  color: #52606d;
+  cursor: pointer;
+}
+
+.menu__boton--activo {
+  border-bottom-color: #1e3a5f;
+  color: #1e3a5f;
+  font-weight: 600;
+}
+
+/* ===== Vistas ===== */
+.contenido {
+  padding: 16px;
+}
+
+.vista h2 {
+  margin-top: 0;
+}
+
+/* ===== Avisos (App.avisar) ===== */
+.avisos {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none; /* no tapa los botones de la vista */
+}
+
+.aviso {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.aviso--ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.aviso--error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.aviso--info {
+  background: #e0ecff;
+  color: #1e3a5f;
+}
+
+/* ===== Botones ===== */
+.boton {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.boton--primario {
+  background: #1e3a5f;
+  color: #fff;
+}
+
+.boton--secundario {
+  background: #e4e7eb;
+  color: #1f2933;
+}
+
+/* ===== Tarjeta de pre-permiso ===== */
+.pre-permiso {
+  width: min(90vw, 360px);
+  padding: 24px;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.pre-permiso::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.pre-permiso__titulo {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  color: #1e3a5f;
+}
+
+.pre-permiso__motivo {
+  margin: 0 0 20px;
+  line-height: 1.4;
+}
+
+.pre-permiso__botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ===== Encuesta de salida (js/vistas/encuesta.js) · CSS de Viridiana ===== */
+.encuesta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.encuesta__estrellas {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.encuesta__estrellas legend,
+.encuesta__etiqueta {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.encuesta__estrella {
+  background: none;
+  border: none;
+  color: #9aa5b1;
+  cursor: pointer;
+  font-size: 2.2rem;
+  line-height: 1;
+  padding: 4px;
+}
+
+.encuesta__estrella--activa {
+  color: #f5a524;
+}
+
+.encuesta__comentario {
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  font: inherit;
+  padding: 8px;
+  resize: vertical;
+  width: 100%;
+}
+
+.boton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ===== Tablero (js/vistas/tablero.js) · CSS de Viridiana ===== */
+.tablero {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin-bottom: 12px;
+}
+
+.tablero__tarjeta {
+  background: #fff;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.tablero__tarjeta--aforo {
+  grid-column: 1 / -1;
+}
+
+.tablero__titulo {
+  color: #52606d;
+  font-size: 0.95rem;
+  margin: 0 0 6px;
+}
+
+.tablero__valor {
+  color: #1e3a5f;
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.tablero__detalle {
+  color: #52606d;
+  margin: 4px 0 0;
+}
+
+.tablero__salas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tablero__sala {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.tablero__sala progress {
+  accent-color: #1e3a5f;
+  width: 100%;
+}
+
+.tablero__sala--llena {
+  color: #991b1b;
+  font-weight: 600;
+}
+
+.tablero__sala--llena progress {
+  accent-color: #991b1b;
+}
+
+/* Mensajes propios de las vistas (respaldo si no hay App.avisar) */
+.encuesta__mensaje,
+.tablero__mensaje {
+  border-radius: 8px;
+  font-weight: 600;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.encuesta__mensaje--ok,
+.tablero__mensaje--ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.encuesta__mensaje--error,
+.tablero__mensaje--error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ===== Acceso y credencial digital (js/vistas/acceso.js) · CSS de Viridiana ===== */
+
+/* Sin esto, una clase con display (flex) le gana al atributo hidden
+   y los pasos ocultos de la vista se verían. */
+[hidden] {
+  display: none !important;
+}
+
+.acceso__formulario,
+.acceso__alta,
+.acceso__foto {
+  background: #fff;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 28rem;
+  padding: 16px;
+}
+
+.acceso__titulo {
+  color: #1e3a5f;
+  margin: 0;
+}
+
+.acceso__etiqueta {
+  color: #1e3a5f;
+  font-weight: 600;
+}
+
+.acceso__campo {
+  border: 1px solid #d9dee5;
+  border-radius: 6px;
+  font-size: 1rem;
+  padding: 10px;
+}
+
+.acceso__campo:focus {
+  border-color: #1e3a5f;
+  outline: 2px solid #1e3a5f;
+}
+
+.acceso__video {
+  background: #000;
+  border-radius: 8px;
+  max-width: 20rem;
+  transform: scaleX(-1); /* espejo para la cámara frontal */
+  width: 100%;
+}
+
+.acceso__mensaje {
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.acceso__mensaje--ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.acceso__mensaje--error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.acceso__mensaje--info {
+  background: #e0ecff;
+  color: #1e3a5f;
+}
+
+.credencial {
+  align-items: center;
+  background: #fff;
+  border: 2px solid #1e3a5f;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 20rem;
+  padding: 16px;
+  text-align: center;
+}
+
+.credencial__foto {
+  border: 3px solid #d1fae5;
+  border-radius: 50%;
+  height: 8rem;
+  object-fit: cover;
+  width: 8rem;
+}
+
+.credencial__nombre {
+  color: #1e3a5f;
+  margin: 0;
+}
+
+.credencial__datos {
+  width: 100%;
+}
+
+.credencial__dato {
+  color: #52606d;
+  margin: 2px 0;
+  word-break: break-all;
+}
+
+.credencial__codigo {
+  border: 4px solid #fff;
+  height: 80px;
+  image-rendering: pixelated;
+  outline: 1px solid #d9dee5;
+  width: 80px;
+}
+
+/* ===== Recepción de proveedores (js/vistas/proveedores.js) · Cristian ===== */
+.proveedores__seccion {
+  background: #fff;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  max-width: 520px;
+  padding: 12px;
+}
+
+.proveedores__titulo {
+  color: #1e3a5f;
+  font-size: 1rem;
+  margin: 0;
+}
+
+.proveedores__etiqueta {
+  font-weight: 600;
+}
+
+.proveedores__campo {
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  font: inherit;
+  padding: 8px;
+  width: 100%;
+}
+
+.proveedores__detalle {
+  color: #52606d;
+  margin: 0;
+}
+
+.proveedores__resultado {
+  border-radius: 8px;
+  font-weight: 600;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.proveedores__resultado--dentro_zona {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.proveedores__resultado--fuera_zona_descarga {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.proveedores__resultado--plan_b_manual {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.proveedores__video,
+.proveedores__foto {
+  background: #0f172a;
+  border-radius: 8px;
+  width: 100%;
+}
+
+/* Las clases de arriba ponen display; esto hace que hidden siga ocultando. */
+#vista-proveedores [hidden] {
+  display: none !important;
+}
