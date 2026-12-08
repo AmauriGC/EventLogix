@@ -457,3 +457,73 @@ body {
   outline: 1px solid #d9dee5;
   width: 80px;
 }
+
+/* ===== Recepción de proveedores (js/vistas/proveedores.js) · Cristian ===== */
+.proveedores__seccion {
+  background: #fff;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  max-width: 520px;
+  padding: 12px;
+}
+
+.proveedores__titulo {
+  color: #1e3a5f;
+  font-size: 1rem;
+  margin: 0;
+}
+
+.proveedores__etiqueta {
+  font-weight: 600;
+}
+
+.proveedores__campo {
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  font: inherit;
+  padding: 8px;
+  width: 100%;
+}
+
+.proveedores__detalle {
+  color: #52606d;
+  margin: 0;
+}
+
+.proveedores__resultado {
+  border-radius: 8px;
+  font-weight: 600;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.proveedores__resultado--dentro_zona {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.proveedores__resultado--fuera_zona_descarga {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.proveedores__resultado--plan_b_manual {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.proveedores__video,
+.proveedores__foto {
+  background: #0f172a;
+  border-radius: 8px;
+  width: 100%;
+}
+
+/* Las clases de arriba ponen display; esto hace que hidden siga ocultando. */
+#vista-proveedores [hidden] {
+  display: none !important;
+}
