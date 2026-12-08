@@ -4,7 +4,7 @@
 
 // Subir este número en cada cambio del App Shell: así el navegador detecta
 // un sw.js distinto, instala la caché nueva y activate borra la vieja.
-var CACHE_VERSION = 'v11';
+var CACHE_VERSION = 'v12';
 var PREFIJO = 'eventlogix-';
 var CACHE_SHELL = PREFIJO + 'shell-' + CACHE_VERSION;
 

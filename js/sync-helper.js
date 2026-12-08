@@ -263,10 +263,17 @@
 
   // Respaldo SOLO para navegadores sin SyncManager (Safari/iPhone): al volver
   // la red se envía desde la página. Funciona solo con la app abierta.
-  // Al abrir la app también se intenta, por si quedaron pendientes de antes.
   if (esPagina && !hayBackgroundSync()) {
     global.addEventListener('online', sincronizarSiHayRed);
-    global.addEventListener('load', sincronizarSiHayRed);
+  }
+
+  // Al abrir la app se pide otra vez el envío, por si quedaron pendientes de
+  // antes: en Chrome, porque el navegador deja de reintentar un sync que ya
+  // falló varias veces; en Safari, porque no hay sync en segundo plano.
+  if (esPagina) {
+    global.addEventListener('load', function () {
+      Sync.encolar();
+    });
   }
 
   global.Sync = Sync;

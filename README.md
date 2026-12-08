@@ -9,7 +9,7 @@
 | **App (GitHub Pages · entrega oficial)** | https://amaurigc.github.io/EventLogix/ |
 | **App (servidor del equipo)** | https://eventlogix.duckdns.org/ |
 | **Guía de estudio del equipo** | https://amaurigc.github.io/Presentacion-Ergon/eventlogix/ |
-| **Estado** | 📄 Fase 0: documentación y organización del equipo |
+| **Estado** | 🧪 Fase 3: módulos integrados; pruebas offline en Android e iPhone |
 
 > Las dos URLs se activan cuando exista el primer `index.html` en `main` y `prod`. Detalle en [`docs/despliegue.md`](./docs/despliegue.md).
 
@@ -64,27 +64,37 @@ Todo lo que se captura sin red se guarda en **IndexedDB** (patrón Outbox) y se 
 | [`docs/defensa.md`](./docs/defensa.md) | Guion de la demo y preguntas probables por módulo |
 | [`docs/enunciado.md`](./docs/enunciado.md) | Requerimientos originales del profe |
 
-## Estructura planeada
+## Estructura
 
 ```
-├── index.html            App Shell
+├── index.html               App Shell (un contenedor por vista)
 ├── manifest.json
-├── sw.js                 Caché + sync
+├── sw.js                    Caché (install, activate, fetch) + evento sync
 ├── css/styles.css
-├── icons/                192, 512 y apple-touch-icon
-├── data/                 JSON de prueba (eventos, asistentes, proveedores)
-├── js/                   Módulos (ver docs/contratos.md)
-└── docs/                 Documentación del equipo
+├── icons/                   192, 512 y apple-touch-icon (180)
+├── data/                    JSON de prueba (eventos, asistentes, proveedores)
+├── js/
+│   ├── db-helper.js         DB: IndexedDB y outbox
+│   ├── sync-helper.js       Sync: envío a la API (página y SW)
+│   ├── camera-helper.js     Camara
+│   ├── geo-helper.js        Geo
+│   ├── reglas.js            Reglas: RN-01 a RN-05
+│   ├── app.js               App: navegación, avisos, pre-permiso, instalación
+│   └── vistas/              acceso, proveedores, encuesta y tablero
+├── pruebas/                 Una página de prueba por helper (db, camara, geo, sync)
+└── docs/                    Documentación del equipo
 ```
 
-## Secciones técnicas (se llenan durante el desarrollo)
+## Secciones técnicas
 
-Estas secciones las pide el entregable. Cada dueño completa la suya en su PR:
+Las pide el entregable; cada dueño escribió la suya:
 
-- **Estrategias de caché** · Francisco
-- **Esquema de Object Stores** · Maximiliano
-- **Sincronización y hardware** · Cristian
-- **Reglas de negocio (RN-01 a RN-07)** · Viridiana
+| Sección | Dueño |
+|---|---|
+| [Estrategias de caché](#estrategias-de-caché) | Francisco |
+| [Esquema de Object Stores](#esquema-de-object-stores) | Maximiliano |
+| [Sincronización y hardware](#sincronización-y-hardware) | Cristian |
+| [Reglas de negocio (RN-01 a RN-07)](#reglas-de-negocio-rn-01-a-rn-07) | Viridiana |
 
 ## Estrategias de caché
 
@@ -228,6 +238,123 @@ python3 -m http.server 8080
 El botón **Demo RN-07** guarda un acceso, lo marca como sincronizado e intenta editarlo; la edición queda bloqueada:
 
 ![Demo RN-07: el registro sincronizado ya no se puede editar](./docs/img/db-demo-rn07.jpg)
+
+## Sincronización y hardware
+
+Módulo 3 · Cristian · código en [`js/sync-helper.js`](./js/sync-helper.js), el evento `sync` al final de [`sw.js`](./sw.js), [`js/camera-helper.js`](./js/camera-helper.js), [`js/geo-helper.js`](./js/geo-helper.js) y la vista [`js/vistas/proveedores.js`](./js/vistas/proveedores.js) (D1) · contrato en [`docs/contratos.md`](./docs/contratos.md#4-camera-helperjs--objeto-global-camara) §4 a §6.
+
+Lo que se captura sin red espera en los outbox de IndexedDB como `pendiente`. Este módulo lo manda a la API cuando vuelve la conexión, **aunque la app esté cerrada** (Chrome/Android), y da a las vistas la cámara y el GPS que piden las reglas.
+
+### El viaje de un registro
+
+```
+vista ──▶ DB.guardar(outbox, { …, estatusSync: 'pendiente' })
+      └─▶ Sync.encolar()
+            │
+            ├── Chrome / Android (hay SyncManager)
+            │     registro.sync.register('sync-outbox')
+            │     … el navegador espera a que haya red, aunque la app se cierre …
+            │     sw.js: evento 'sync' ──▶ Sync.sincronizarOutbox()
+            │
+            └── Safari / iPhone (no hay SyncManager)
+                  con red: Sync.sincronizarOutbox() desde la página
+                  sin red: lo hace el evento 'online' (solo con la app abierta)
+
+Sync.sincronizarOutbox():
+  DB.pendientes() de los 2 outbox ──▶ un POST por registro a MockAPI
+      ├── 201 ──▶ DB.marcarSincronizado(store, folio)   ✔ ya no se reenvía
+      └── error ─▶ se queda 'pendiente'                  ↻ se reintenta después
+  al terminar ──▶ postMessage a las pestañas ──▶ Sync.alTerminar(callback) ──▶ el tablero se actualiza
+```
+
+Al abrir la app también se llama a `Sync.encolar()`: si quedaron pendientes de antes (por ejemplo, Chrome ya agotó sus reintentos), se piden otra vez.
+
+### Un registro a la vez: `Promise.all` con un `.catch()` por envío
+
+```js
+var envios = registros.map(function (registro) {
+  return enviarRegistro(destino, registro)       // POST y, si responde OK, marcarSincronizado
+    .then(function () { return true; })
+    .catch(function () { return false; });       // este fallo NO tumba el Promise.all
+});
+return Promise.all(envios);                      // [true, false, true…] → { enviados, fallidos }
+```
+
+- Sin el `.catch()` de cada envío, un solo registro fallido haría rechazar todo el `Promise.all` y no sabríamos cuáles sí llegaron.
+- Cada registro se marca como `sincronizado` **en cuanto la API lo confirma**, así que un reintento solo manda los que faltan.
+- En el Service Worker, si hubo fallidos la Promesa de `event.waitUntil()` **rechaza**: es la señal para que el navegador vuelva a disparar `sync` más tarde.
+- Si ya hay una sincronización corriendo, `sincronizarOutbox()` regresa la misma Promesa en lugar de lanzar otra (evita mandar dos veces el mismo pendiente).
+
+### Qué se manda a la API
+
+GitHub Pages solo sirve archivos, así que los `POST` van a **MockAPI** (`Sync.API_URL`, el único lugar donde vive la URL):
+
+| Outbox | Recurso | Clave que se marca |
+|---|---|---|
+| `outbox_accesos` | `POST API_URL/accesos` | `folioCheckIn` |
+| `outbox_logistica_encuestas` | `POST API_URL/logistica` | `folioRegistro` |
+
+- Se mandan **todos** los campos del modelo, con `null` en los que no aplican: si falta uno, MockAPI lo rellena con datos inventados (`"condicionEntrega 1"`, `calificacionEstrellas: 75`…).
+- `estatusSync` **no viaja**: es un estado local del teléfono.
+- **Fotos (D7):** MockAPI responde `413 Payload Too Large` desde unos 100 KB por registro (lo medimos: 53 y 86 KB pasan, 100 KB ya no). Si el registro pasa de **90 KB** (`Sync.LIMITE_ENVIO`), se manda con la foto en `null` y `fotoSoloLocal: true`; la foto sigue guardada en IndexedDB. Un retrato de 600 px casi siempre cabe; una evidencia de 800 px a veces no.
+
+### Aviso a la pantalla (`postMessage`)
+
+El SW no tiene `document`: no puede tocar la pantalla. Al terminar busca las pestañas abiertas con `self.clients.matchAll()` y a cada una le manda un mensaje por outbox:
+
+```js
+{ tipo: 'SYNC_OK', store: 'outbox_accesos', cantidad: 3 }
+{ tipo: 'SYNC_PARCIAL', store: 'outbox_logistica_encuestas', enviados: 2, fallidos: 1 }
+```
+
+`Sync.alTerminar(callback)` registra quién quiere enterarse (el tablero recalcula pendientes y sincronizados). En iPhone, donde el envío lo hace la página, el aviso llega a los mismos callbacks sin pasar por el SW. Si la app está cerrada no hay a quién avisar, y no pasa nada.
+
+### ¿Por qué en iPhone no hay Background Sync?
+
+Safari no implementa la *Background Sync API* (no existe `SyncManager`). El respaldo es el evento `online` de la página, **solo si no existe `SyncManager`**: si se usaran los dos en Chrome, el mismo pendiente se mandaría dos veces. La diferencia en la demo: en Android los datos se envían con la app cerrada; en iPhone hay que abrirla.
+
+### Cámara (`camera-helper.js`)
+
+| Función | Qué hace |
+|---|---|
+| `Camara.iniciar(video, modo)` | `getUserMedia({ video: { facingMode: modo } })`: `'user'` frontal (gafete) o `'environment'` trasera (evidencia). Resuelve cuando el video ya tiene imagen |
+| `Camara.cambiar(video, modo)` | **Primero** `track.stop()` de todos los tracks; después abre la otra cámara |
+| `Camara.detener()` | Apaga la cámara; las vistas lo llaman al capturar y al salir |
+| `Camara.capturar(video, anchoMax)` | Dibuja el cuadro actual en un `<canvas>` en memoria a 600 o 800 px y regresa `toDataURL('image/jpeg', 0.7)` (RN-06) |
+
+- **`track.stop()` antes de cambiar:** mientras un track siga vivo, el sensor está ocupado (el foco de la cámara sigue prendido) y muchos teléfonos responden `NotReadableError` al pedir la otra.
+- **`autoplay playsinline muted`:** sin `playsinline`, Safari en iPhone abre el video en pantalla completa; `muted` permite el `autoplay`.
+- **Compresión:** se escala respetando la proporción y nunca se agranda. Una foto del sensor pesa varios MB; a 600 px y calidad 0.7 queda en decenas de KB, que caben en IndexedDB y en el POST.
+- Rechaza con `'DENEGADO'` (sin permiso) o `'NO_DISPONIBLE'` (sin cámara), los mismos códigos que `Geo`.
+
+### GPS (`geo-helper.js`)
+
+- `Geo.obtenerPosicion(timeoutMs)` envuelve `getCurrentPosition` en `new Promise` con `enableHighAccuracy: true` (GPS real, no solo la red) y `maximumAge: 0` (la posición de ahora, no una guardada). Resuelve `{ lat, lng, precisionMetros }` y rechaza con `'TIMEOUT'`, `'DENEGADO'` o `'NO_DISPONIBLE'`. Por defecto espera 10 s.
+- `Geo.distanciaMetros(lat1, lng1, lat2, lng2)` usa la **fórmula de Haversine**, que considera que la Tierra es una esfera (radio 6 371 000 m): restar coordenadas directo no sirve porque un grado de longitud mide distinto según la latitud.
+- `Geo.RADIO_DESCARGA_METROS = 100` (RN-04). La decisión la toma `Reglas.validarZona`; el helper solo mide.
+
+### Recepción de proveedores (`vistas/proveedores.js`, D1)
+
+| Paso | Qué pasa |
+|---|---|
+| 1 · Entrega | Proveedor (propone la cantidad pactada), muelle, cantidad recibida y condición |
+| 2 · Zona (RN-04) | Muelle interior → **Plan B** sin pedir GPS. Exterior → `App.prePermiso` → `Geo.obtenerPosicion` → `Reglas.validarZona`. Cualquier rechazo (Ahora no, denegado, sin señal en el sótano) → Plan B con el número de andén. Fuera de los 100 m **no bloquea**: se registra marcada como `fuera_zona_descarga` |
+| 3 · Evidencia (RN-05) | Solo si `Reglas.requiereEvidencia` lo pide (incompleta, dañada o menos de lo pactado): pre-permiso → cámara **trasera** → foto de 800 px |
+| 4 · Firmar | Revisa que no falte nada, guarda en `outbox_logistica_encuestas` como `pendiente` y llama a `Sync.encolar()` |
+
+### Cómo probarlo
+
+Con `python -m http.server 8080`:
+
+| Página | Qué se prueba |
+|---|---|
+| [`pruebas/camara.html`](./pruebas/camara.html) | Iniciar, cambiar (revisa que los tracks viejos queden en `ended`), detener y capturar a 600/800 px |
+| [`pruebas/geo.html`](./pruebas/geo.html) | Posición real, distancia a cada puerta de `eventos.json` y `TIMEOUT` forzado con 1 ms |
+| [`pruebas/sync.html`](./pruebas/sync.html) | Guarda registros `TEST-…` (uno con foto de más de 90 KB), los envía, muestra los avisos de `Sync.alTerminar` y limpia la API |
+
+- **Sin red:** DevTools → Network → **Offline**, guardar y `Sync.encolar()`: queda pendiente. Al quitar Offline se envía; si tarda, Application → Service Workers → campo *Sync* con `sync-outbox` → **Sync**.
+- **Otra ubicación:** DevTools → ⋮ → More tools → **Sensors** → Location (por ejemplo `MUE-01`: `18.849449, -99.201350`).
+- Los registros `TEST-…` se quedan en el IndexedDB local; la página de prueba solo limpia la API.
 
 ## Reglas de negocio (RN-01 a RN-07)
 
