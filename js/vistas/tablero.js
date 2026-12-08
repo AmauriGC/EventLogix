@@ -14,6 +14,7 @@ self.VistaTablero = (function () {
   var tarjetaIncidencias = null;
   var tarjetaSatisfaccion = null;
   var tarjetaSync = null;
+  var tarjetaGlobal = null;
   var botonActualizar = null;
   var mensaje = null;
 
@@ -139,6 +140,71 @@ self.VistaTablero = (function () {
       'Pendientes · Sincronizados: ' + sync.sincronizados);
   }
 
+  // ---------- Global (D6): lo que ya llegó a la API de todos los teléfonos ----------
+
+  function horaDe(milisegundos) {
+    var fecha = new Date(milisegundos);
+    return String(fecha.getHours()).padStart(2, '0') + ':' +
+      String(fecha.getMinutes()).padStart(2, '0');
+  }
+
+  // GET a un recurso de la API. El SW lo sirve con Network First: con red
+  // trae datos frescos; sin red, la última copia con x-sw-desde-cache y la
+  // hora en que se guardó (x-sw-timestamp).
+  function leerRecurso(recurso) {
+    return fetch(self.Sync.API_URL + '/' + recurso).then(function (respuesta) {
+      if (!respuesta.ok) {
+        throw new Error('HTTP ' + respuesta.status);
+      }
+      return respuesta.json().then(function (lista) {
+        return {
+          lista: lista,
+          desdeCache: respuesta.headers.get('x-sw-desde-cache') === '1',
+          guardado: Number(respuesta.headers.get('x-sw-timestamp')) || null
+        };
+      });
+    });
+  }
+
+  // Resuelve null si no hay Sync o si no hay red ni copia: entonces el
+  // tablero solo muestra lo local (D6).
+  function leerGlobal() {
+    if (!self.Sync || !self.Sync.API_URL) {
+      return Promise.resolve(null);
+    }
+    return Promise.all([leerRecurso('accesos'), leerRecurso('logistica')])
+      .then(function (partes) {
+        return {
+          accesos: partes[0].lista,
+          logistica: partes[1].lista,
+          desdeCache: partes[0].desdeCache || partes[1].desdeCache,
+          guardado: Math.min(partes[0].guardado || Date.now(), partes[1].guardado || Date.now())
+        };
+      })
+      .catch(function (error) {
+        console.warn('[EventLogix] Sin datos globales:', error.message || error);
+        return null;
+      });
+  }
+
+  function mostrarGlobal(datos) {
+    if (datos === null) {
+      escribirTarjeta(tarjetaGlobal, '—', 'Sin red y sin copia guardada: solo se muestran los datos de este teléfono.');
+      return;
+    }
+    // En la API solo hay ingresos válidos: el sync no manda los duplicados.
+    var recepciones = resumirRecepciones(datos.logistica);
+    var encuestas = resumirEncuestas(datos.logistica);
+    var origen = datos.desdeCache
+      ? 'Sin red: datos de las ' + horaDe(datos.guardado)
+      : 'Actualizado a las ' + horaDe(Date.now());
+
+    escribirTarjeta(tarjetaGlobal, String(datos.accesos.length),
+      'Ingresos de todos los teléfonos · Incidencias ' + recepciones.incidencias + ' / ' +
+      recepciones.total + ' · Satisfacción ' + encuestas.promedio + ' (' + encuestas.respuestas +
+      ') · ' + origen);
+  }
+
   // Una fila por sala: nombre, "aforo / cupo" y una barra <progress>.
   // salas es null cuando Reglas no está disponible o no pudo calcular.
   function dibujarAforo(salas) {
@@ -198,11 +264,13 @@ self.VistaTablero = (function () {
     return Promise.all([
       DB.obtenerTodos(STORE_ACCESOS),
       DB.obtenerTodos(STORE_LOGISTICA),
-      leerAforo()
+      leerAforo(),
+      leerGlobal()
     ])
       .then(function (resultados) {
         mostrarResumen(resultados[0], resultados[1]);
         dibujarAforo(resultados[2]);
+        mostrarGlobal(resultados[3]);
         limpiarMensaje();
       })
       .catch(function (error) {
@@ -237,6 +305,7 @@ self.VistaTablero = (function () {
     tarjetaIncidencias = crearTarjeta(tablero, 'Recepciones con incidencia');
     tarjetaSatisfaccion = crearTarjeta(tablero, 'Promedio de satisfacción');
     tarjetaSync = crearTarjeta(tablero, 'Pendientes de sincronizar');
+    tarjetaGlobal = crearTarjeta(tablero, 'Global (todos los teléfonos)');
 
     botonActualizar = document.createElement('button');
     botonActualizar.type = 'button';
