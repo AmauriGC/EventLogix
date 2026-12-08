@@ -9,7 +9,7 @@
 | **App (GitHub Pages · entrega oficial)** | https://amaurigc.github.io/EventLogix/ |
 | **App (servidor del equipo)** | https://eventlogix.duckdns.org/ |
 | **Guía de estudio del equipo** | https://amaurigc.github.io/Presentacion-Ergon/eventlogix/ |
-| **Estado** | 📄 Fase 0: documentación y organización del equipo |
+| **Estado** | 🧪 Fase 3: módulos integrados; pruebas offline en Android e iPhone |
 
 > Las dos URLs se activan cuando exista el primer `index.html` en `main` y `prod`. Detalle en [`docs/despliegue.md`](./docs/despliegue.md).
 
@@ -64,27 +64,37 @@ Todo lo que se captura sin red se guarda en **IndexedDB** (patrón Outbox) y se 
 | [`docs/defensa.md`](./docs/defensa.md) | Guion de la demo y preguntas probables por módulo |
 | [`docs/enunciado.md`](./docs/enunciado.md) | Requerimientos originales del profe |
 
-## Estructura planeada
+## Estructura
 
 ```
-├── index.html            App Shell
+├── index.html               App Shell (un contenedor por vista)
 ├── manifest.json
-├── sw.js                 Caché + sync
+├── sw.js                    Caché (install, activate, fetch) + evento sync
 ├── css/styles.css
-├── icons/                192, 512 y apple-touch-icon
-├── data/                 JSON de prueba (eventos, asistentes, proveedores)
-├── js/                   Módulos (ver docs/contratos.md)
-└── docs/                 Documentación del equipo
+├── icons/                   192, 512 y apple-touch-icon (180)
+├── data/                    JSON de prueba (eventos, asistentes, proveedores)
+├── js/
+│   ├── db-helper.js         DB: IndexedDB y outbox
+│   ├── sync-helper.js       Sync: envío a la API (página y SW)
+│   ├── camera-helper.js     Camara
+│   ├── geo-helper.js        Geo
+│   ├── reglas.js            Reglas: RN-01 a RN-05
+│   ├── app.js               App: navegación, avisos, pre-permiso, instalación
+│   └── vistas/              acceso, proveedores, encuesta y tablero
+├── pruebas/                 Una página de prueba por helper (db, camara, geo, sync)
+└── docs/                    Documentación del equipo
 ```
 
-## Secciones técnicas (se llenan durante el desarrollo)
+## Secciones técnicas
 
-Estas secciones las pide el entregable. Cada dueño completa la suya en su PR:
+Las pide el entregable; cada dueño escribió la suya:
 
-- **Estrategias de caché** · Francisco
-- **Esquema de Object Stores** · Maximiliano
-- **Sincronización y hardware** · Cristian
-- **Reglas de negocio (RN-01 a RN-07)** · Viridiana
+| Sección | Dueño |
+|---|---|
+| [Estrategias de caché](#estrategias-de-caché) | Francisco |
+| [Esquema de Object Stores](#esquema-de-object-stores) | Maximiliano |
+| [Sincronización y hardware](#sincronización-y-hardware) | Cristian |
+| [Reglas de negocio (RN-01 a RN-07)](#reglas-de-negocio-rn-01-a-rn-07) | Viridiana |
 
 ## Estrategias de caché
 
