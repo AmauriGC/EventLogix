@@ -4,7 +4,7 @@
 
 // Subir este número en cada cambio del App Shell: así el navegador detecta
 // un sw.js distinto, instala la caché nueva y activate borra la vieja.
-var CACHE_VERSION = 'v10';
+var CACHE_VERSION = 'v11';
 var PREFIJO = 'eventlogix-';
 var CACHE_SHELL = PREFIJO + 'shell-' + CACHE_VERSION;
 
@@ -36,6 +36,7 @@ var ARCHIVOS_SHELL = [
   './js/vistas/encuesta.js',
   './js/vistas/tablero.js',
   './js/vistas/acceso.js',
+  './js/vistas/proveedores.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
