@@ -4,13 +4,18 @@
 
 // Subir este número en cada cambio del App Shell: así el navegador detecta
 // un sw.js distinto, instala la caché nueva y activate borra la vieja.
-var CACHE_VERSION = 'v12';
+var CACHE_VERSION = 'v13';
 var PREFIJO = 'eventlogix-';
 var CACHE_SHELL = PREFIJO + 'shell-' + CACHE_VERSION;
 
 // Caché de ./data/*.json. No lleva versión: cada archivo caduca por su
 // cuenta según su TTL, así que no se borra al cambiar CACHE_VERSION.
 var CACHE_DATOS = PREFIJO + 'datos';
+// Caché del tablero (GET a la API). Tampoco lleva versión: son respuestas
+// de la API, no archivos del shell. Máximo 30 entradas; al pasarse se
+// expulsa la más vieja (FIFO) para no llenar la cuota del teléfono.
+var CACHE_TABLERO = PREFIJO + 'tablero';
+var MAX_TABLERO = 30;
 // Carpeta data/ de la app (no cualquier ruta que contenga /data/).
 var URL_DATOS = new URL('./data/', self.registration.scope).href;
 var HORA = 60 * 60 * 1000;
@@ -69,7 +74,8 @@ self.addEventListener('activate', function (evento) {
         var viejas = nombres.filter(function (nombre) {
           return nombre.indexOf(PREFIJO) === 0 &&
             nombre !== CACHE_SHELL &&
-            nombre !== CACHE_DATOS;
+            nombre !== CACHE_DATOS &&
+            nombre !== CACHE_TABLERO;
         });
 
         return Promise.all(viejas.map(function (nombre) {
@@ -137,11 +143,75 @@ function datosConTTL(peticion, ttl) {
   });
 }
 
+// ===== Tablero (GET a la API): Network First con FIFO de 30 =====
+
+// cache.keys() regresa las peticiones en el orden en que se guardaron (un
+// put sobre una existente la manda al final). Las primeras son las más
+// viejas: se borran hasta dejar MAX_TABLERO.
+function recortarFIFO(cache) {
+  return cache.keys().then(function (llaves) {
+    var sobran = llaves.slice(0, Math.max(0, llaves.length - MAX_TABLERO));
+    return Promise.all(sobran.map(function (llave) {
+      return cache.delete(llave);
+    }));
+  });
+}
+
+// Copia de la caché marcada con x-sw-desde-cache, para que el tablero
+// avise "sin red: datos de las HH:MM" (la hora viene en x-sw-timestamp).
+function marcarDesdeCache(respuesta) {
+  return respuesta.blob().then(function (cuerpo) {
+    var headers = new Headers(respuesta.headers);
+    headers.set('x-sw-desde-cache', '1');
+    return new Response(cuerpo, {
+      status: respuesta.status,
+      statusText: respuesta.statusText,
+      headers: headers
+    });
+  });
+}
+
+// Network First: las métricas globales cambian a cada rato (llegan datos de
+// todos los teléfonos), así que siempre se intenta la red primero. La copia
+// solo se usa sin red o si la API falla.
+function tableroNetworkFirst(peticion) {
+  return caches.open(CACHE_TABLERO).then(function (cache) {
+    function usarCopia(siNoHay) {
+      return cache.match(peticion).then(function (enCache) {
+        return enCache ? marcarDesdeCache(enCache) : siNoHay;
+      });
+    }
+
+    return fetch(peticion)
+      .then(function (respuesta) {
+        // 404/500: no se guarda; se usa la copia si hay, si no el error real.
+        if (!respuesta.ok) {
+          return usarCopia(respuesta);
+        }
+        return guardarConFecha(cache, peticion, respuesta).then(function (copia) {
+          return recortarFIFO(cache).then(function () {
+            return copia;
+          });
+        });
+      })
+      .catch(function () {
+        return usarCopia(Response.error());
+      });
+  });
+}
+
 // ===== fetch =====
 self.addEventListener('fetch', function (evento) {
   var peticion = evento.request;
 
-  // Solo GET de nuestro propio origen; lo demás (POST del sync, MockAPI)
+  // GET a la API (tablero global, D6): Network First. Sync viene de
+  // importScripts al final de este archivo; los POST del sync no entran aquí.
+  if (peticion.method === 'GET' && peticion.url.indexOf(Sync.API_URL + '/') === 0) {
+    evento.respondWith(tableroNetworkFirst(peticion));
+    return;
+  }
+
+  // Solo GET de nuestro propio origen; lo demás (POST del sync a MockAPI)
   // pasa directo a la red.
   if (peticion.method !== 'GET' || new URL(peticion.url).origin !== self.location.origin) {
     return;
