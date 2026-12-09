@@ -7,11 +7,11 @@
 |---|---|
 | **Repositorio** | https://github.com/AmauriGC/EventLogix |
 | **App (GitHub Pages · entrega oficial)** | https://amaurigc.github.io/EventLogix/ |
-| **App (servidor del equipo)** | https://eventlogix.duckdns.org/ |
+| **App (servidor del equipo)** | https://eventlogix.duckdns.org/ *(pendiente)* |
 | **Guía de estudio del equipo** | https://amaurigc.github.io/Presentacion-Ergon/eventlogix/ |
-| **Estado** | 🧪 Fase 3: módulos integrados; pruebas offline en Android e iPhone |
+| **Estado** | ✅ **v1.0.0** publicada en GitHub Pages; probada en Android e iPhone |
 
-> Las dos URLs se activan cuando exista el primer `index.html` en `main` y `prod`. Detalle en [`docs/despliegue.md`](./docs/despliegue.md).
+> GitHub Pages ya sirve la **v1.0.0** desde `main`. El servidor del equipo (`prod`) se activa más adelante. Detalle en [`docs/despliegue.md`](./docs/despliegue.md).
 
 ### Ramas
 
